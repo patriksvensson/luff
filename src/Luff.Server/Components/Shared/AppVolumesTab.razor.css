@@ -32,6 +32,12 @@
     height: 42px;
 }
 
+.vol-warn {
+    margin: 12px 0;
+    font-size: 13px;
+    color: var(--amber);
+}
+
 .vol-loading {
     padding: 8px 0;
 }
@@ -45,9 +51,16 @@
 
 .vol-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 6px 12px;
     padding: 14px 18px;
+}
+
+.vol-warn-row {
+    flex-basis: 100%;
+    font-size: 13px;
+    color: var(--amber);
 }
 
 .vol-src,

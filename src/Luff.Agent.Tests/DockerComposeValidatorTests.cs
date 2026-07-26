@@ -133,7 +133,7 @@ public sealed class DockerComposeValidatorTests
     }
 
     [Fact]
-    public void Should_Reject_A_Docker_Socket_Bind_Mount()
+    public void Should_Accept_A_Docker_Socket_Bind_Mount()
     {
         // Given
         var compose = Service("""
@@ -146,8 +146,24 @@ public sealed class DockerComposeValidatorTests
         var result = DockerComposeValidator.Validate(compose);
 
         // Then
-        result.ShouldNotBeNull();
-        result.ShouldContain("/var/run/docker.sock");
+        result.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Should_Accept_A_Sensitive_Bind_Mount()
+    {
+        // Given
+        var compose = Service("""
+                image: "nginx:v1"
+                volumes:
+                  - "/etc:/etc"
+            """);
+
+        // When
+        var result = DockerComposeValidator.Validate(compose);
+
+        // Then
+        result.ShouldBeNull();
     }
 
     [Fact]
@@ -165,17 +181,17 @@ public sealed class DockerComposeValidatorTests
 
         // Then
         result.ShouldNotBeNull();
-        result.ShouldContain("not an allowed host path");
+        result.ShouldContain("entire host filesystem");
     }
 
     [Fact]
-    public void Should_Reject_A_Denied_Root_Bind_Mount()
+    public void Should_Reject_A_Slash_Collapsed_Root_Bind_Mount()
     {
         // Given
         var compose = Service("""
                 image: "nginx:v1"
                 volumes:
-                  - "/etc:/etc"
+                  - "//:/host"
             """);
 
         // When
@@ -183,7 +199,7 @@ public sealed class DockerComposeValidatorTests
 
         // Then
         result.ShouldNotBeNull();
-        result.ShouldContain("not an allowed host path");
+        result.ShouldContain("entire host filesystem");
     }
 
     [Fact]

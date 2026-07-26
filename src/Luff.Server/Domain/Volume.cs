@@ -11,6 +11,6 @@ public sealed class Volume : Entity
 
     public VolumeResponse ToResponse()
     {
-        return new VolumeResponse(Source, Target, ReadOnly);
+        return new VolumeResponse(Source, Target, ReadOnly, VolumeRisk.Describe(Source, ReadOnly));
     }
 }

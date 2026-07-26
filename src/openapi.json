@@ -3439,7 +3439,8 @@
         "required": [
           "source",
           "target",
-          "readOnly"
+          "readOnly",
+          "warning"
         ],
         "type": "object",
         "properties": {
@@ -3451,6 +3452,10 @@
           },
           "readOnly": {
             "type": "boolean"
+          },
+          "warning": {
+            "type": "string",
+            "nullable": true
           }
         }
       }

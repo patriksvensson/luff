@@ -13,13 +13,18 @@
         </p>
 
         <div class="vol-add">
-            <input class="input mono vol-source" placeholder="/host/path or volume-name" @bind="_source" />
+            <input class="input mono vol-source" placeholder="/host/path or volume-name" @bind="_source" @bind:event="oninput" />
             <span class="vol-arrow mono">→</span>
             <input class="input mono vol-target" placeholder="/container/path" @bind="_target" />
             <label class="vol-ro"><input type="checkbox" @bind="_readOnly" /> read-only</label>
             <button class="btn btn-primary" @onclick="Add"
                     disabled="@(_busy || string.IsNullOrWhiteSpace(_source) || string.IsNullOrWhiteSpace(_target))">Add</button>
         </div>
+
+        @if (SourceWarning is not null)
+        {
+            <div class="vol-warn">@SourceWarning</div>
+        }
 
         @if (_error is not null)
         {
@@ -47,8 +52,16 @@
                         {
                             <span class="chip">read-only</span>
                         }
+                        @if (volume.Warning is not null)
+                        {
+                            <span class="chip chip-amber">risky</span>
+                        }
                         <span class="spacer"></span>
                         <button class="vol-remove" @onclick="() => StartRemove(volume.Target)" disabled="@_busy">Remove</button>
+                        @if (volume.Warning is not null)
+                        {
+                            <div class="vol-warn-row">@volume.Warning</div>
+                        }
                     </div>
                 }
             </div>
@@ -81,6 +94,8 @@
     private string? _removing;
     private string? _removeError;
     private string _actor = Actors.System;
+
+    private string? SourceWarning => VolumeRisk.Describe(_source.Trim(), _readOnly);
 
     protected override async Task OnInitializedAsync()
     {

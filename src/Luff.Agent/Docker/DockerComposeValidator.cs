@@ -17,18 +17,6 @@ public static class DockerComposeValidator
         "networks",
     ];
 
-    private static readonly string[] DeniedRoots =
-    [
-        "/proc",
-        "/sys",
-        "/dev",
-        "/etc",
-        "/boot",
-        "/run",
-        "/var/run",
-        "/var/lib/docker",
-    ];
-
     public static string? Validate(string compose)
     {
         ArgumentNullException.ThrowIfNull(compose);
@@ -203,8 +191,8 @@ public static class DockerComposeValidator
             return $"The bind source '{source}' must not contain '..'";
         }
 
-        return source == "/" || IsDenied(source)
-            ? $"The bind source '{source}' is not an allowed host path"
+        return IsRoot(source)
+            ? "The bind source must not be the entire host filesystem"
             : null;
     }
 
@@ -260,9 +248,8 @@ public static class DockerComposeValidator
         return null;
     }
 
-    private static bool IsDenied(string source)
+    private static bool IsRoot(string source)
     {
-        return DeniedRoots.Any(root =>
-            source == root || source.StartsWith($"{root}/", StringComparison.Ordinal));
+        return source.Split('/', StringSplitOptions.RemoveEmptyEntries).Length == 0;
     }
 }

@@ -2,18 +2,6 @@ namespace Luff.Server.Features;
 
 public static partial class VolumeValidator
 {
-    private static readonly string[] _deniedRoots =
-    [
-        "/proc",
-        "/sys",
-        "/dev",
-        "/etc",
-        "/boot",
-        "/run",
-        "/var/run",
-        "/var/lib/docker",
-    ];
-
     [GeneratedRegex("^[a-zA-Z0-9][a-zA-Z0-9_.-]*$")]
     private static partial Regex NamePattern();
 
@@ -39,9 +27,9 @@ public static partial class VolumeValidator
             return "The bind source must not contain '..'";
         }
 
-        if (string.Equals(source, "/", StringComparison.Ordinal) || IsDenied(source))
+        if (IsRoot(source))
         {
-            return $"The bind source '{source}' is not an allowed host path";
+            return "The bind source must not be the entire host filesystem";
         }
 
         return null;
@@ -54,11 +42,9 @@ public static partial class VolumeValidator
             : $"'{source}' is not a valid volume name";
     }
 
-    private static bool IsDenied(string source)
+    private static bool IsRoot(string source)
     {
-        return _deniedRoots.Any(root =>
-            string.Equals(source, root, StringComparison.Ordinal) ||
-            source.StartsWith($"{root}/", StringComparison.Ordinal));
+        return source.Split('/', StringSplitOptions.RemoveEmptyEntries).Length == 0;
     }
 
     private static bool ContainsTraversal(string path)

@@ -24,6 +24,21 @@ public sealed class ListVolumesHandlerTests
     }
 
     [Fact]
+    public async Task Should_Warn_About_A_Sensitive_Volume()
+    {
+        // Given
+        using var fixture = new VolumesFixture();
+        await fixture.HasApp("web");
+        await fixture.AddVolume(new AddVolumeHandler.Request("web", "/etc", "/host-etc", true, "admin@example.com"));
+
+        // When
+        var result = await fixture.ListVolumes(new ListVolumesHandler.Request("web"));
+
+        // Then
+        result.ShouldHaveSingleItem().Warning.ShouldNotBeNull().ShouldContain("host system configuration");
+    }
+
+    [Fact]
     public async Task Should_Throw_When_The_App_Does_Not_Exist()
     {
         // Given

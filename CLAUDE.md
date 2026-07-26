@@ -164,8 +164,15 @@ hermetic tests, through the shared `TestOptions.For` helper. Not every audit fie
   passwords and channel URLs are Admin-only surfaces; env values are visible to any authenticated user
   (matching env access). The JWT key is never exposed.
 - Front door serves **self-signed HTTPS by default** (Caddy `tls internal`); real domains get Let's Encrypt.
-  Volume sources denylisted; image tags grammar-validated; the agent keeps a validation backstop on the
-  rendered compose (rejects `privileged`/host-mounts/host-net/etc.).
+  Image tags grammar-validated; the agent keeps a validation backstop on the rendered compose (rejects
+  `privileged`/host-net/long-form mounts/`driver_opts`/non-loopback ports/etc.).
+- **Sensitive volume sources warn, they do not block.** A bind mount of a risky host path (`/var/run/docker.sock`,
+  `/etc`, `/proc`, `/dev`, host binaries, ...) is allowed: `VolumeRisk` classifies the source and the reason rides
+  on `VolumeResponse.warning`, so add *and* list carry it (derived on read, nothing persisted, pre-existing mounts
+  classified too). The dashboard shows it live under the source field as you type and marks the saved row `risky`.
+  Only two bind sources are still **rejected**, in the control plane *and* the agent backstop: the filesystem root
+  and any path containing `..` (traversal would also defeat the classifier). The trade-off is deliberate: an Admin
+  can now mount the Docker socket, which is root on that host, and Admin is already the host-bearing role.
 - **Optional per-app basic auth** (web apps only, opt-in) gates the app's Caddy route behind an HTTP
   basic-auth prompt. The password is encrypted at rest (reveal-able to any authenticated caller, matching env
   access); the control plane hands the agent only a freshly computed bcrypt hash, so the plaintext never

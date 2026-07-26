@@ -44,7 +44,37 @@ public sealed class AddVolumeHandlerTests
     }
 
     [Fact]
-    public async Task Should_Throw_When_The_Source_Is_Denied()
+    public async Task Should_Warn_When_The_Source_Is_Sensitive()
+    {
+        // Given
+        using var fixture = new VolumesFixture();
+        await fixture.HasApp("web");
+
+        // When
+        var result = await fixture.AddVolume(
+            new AddVolumeHandler.Request("web", "/var/run/docker.sock", "/sock", false, "admin@example.com"));
+
+        // Then
+        result.Warning.ShouldNotBeNull().ShouldContain("root on the host");
+    }
+
+    [Fact]
+    public async Task Should_Not_Warn_When_The_Source_Is_Ordinary()
+    {
+        // Given
+        using var fixture = new VolumesFixture();
+        await fixture.HasApp("web");
+
+        // When
+        var result = await fixture.AddVolume(
+            new AddVolumeHandler.Request("web", "/srv/data", "/data", false, "admin@example.com"));
+
+        // Then
+        result.Warning.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Should_Throw_When_The_Source_Is_The_Host_Filesystem_Root()
     {
         // Given
         using var fixture = new VolumesFixture();
@@ -52,7 +82,7 @@ public sealed class AddVolumeHandlerTests
 
         // When
         var exception = await Record.ExceptionAsync(() =>
-            fixture.AddVolume(new AddVolumeHandler.Request("web", "/var/run/docker.sock", "/sock", false, "admin@example.com")));
+            fixture.AddVolume(new AddVolumeHandler.Request("web", "/", "/host", false, "admin@example.com")));
 
         // Then
         exception.ShouldBeOfType<InvalidVolumeException>();

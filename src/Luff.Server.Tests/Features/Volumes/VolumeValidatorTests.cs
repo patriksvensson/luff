@@ -19,14 +19,30 @@ public sealed class VolumeValidatorTests
     }
 
     [Theory]
-    [InlineData("/")]
     [InlineData("/etc")]
     [InlineData("/etc/passwd")]
     [InlineData("/var/run/docker.sock")]
     [InlineData("/var/lib/docker/volumes")]
     [InlineData("/proc/1")]
+    public void Should_Accept_Sensitive_Bind_Sources(string source)
+    {
+        // When, Then
+        VolumeValidator.Validate(source, "/mnt").ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("//")]
+    public void Should_Reject_The_Host_Filesystem_Root(string source)
+    {
+        // When, Then
+        VolumeValidator.Validate(source, "/mnt").ShouldNotBeNull();
+    }
+
+    [Theory]
     [InlineData("/data/../etc")]
-    public void Should_Reject_Denied_Bind_Sources(string source)
+    [InlineData("/../etc")]
+    public void Should_Reject_Traversing_Bind_Sources(string source)
     {
         // When, Then
         VolumeValidator.Validate(source, "/mnt").ShouldNotBeNull();
