@@ -18,6 +18,7 @@ public sealed class App : Entity
     public string? BasicAuthPassword { get; set; }
 
     public bool IsCaddyFronted => Kind == AppKind.Web;
+    public bool IsReachable => Kind != AppKind.Daemon;
 }
 
 public static class AppExtensions
@@ -25,7 +26,8 @@ public static class AppExtensions
     public static AppResponse ToResponse(this App app)
     {
         return new AppResponse(
-            app.Name, app.Kind, app.Image, app.Domain, app.TlsMode, app.InternalPort,
+            app.Name, app.Kind, app.Image, app.Domain, app.TlsMode,
+            app.IsReachable ? app.InternalPort : null,
             app.Stopped, app.CurrentImageTag, app.PreviousImageTag,
             new HealthCheckContract(
                 app.HealthCheckType, app.HealthCheckEndpoint, app.HealthCheckTimeoutSeconds));

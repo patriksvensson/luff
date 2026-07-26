@@ -22,10 +22,13 @@
                         <input class="input mono" @bind="_domain" />
                     </label>
                 }
-                <label class="field settings-port">
-                    <span class="field-label">@PortLabel</span>
-                    <input class="input mono" type="number" @bind="_port" />
-                </label>
+                @if (!_daemon)
+                {
+                    <label class="field settings-port">
+                        <span class="field-label">@PortLabel</span>
+                        <input class="input mono" type="number" @bind="_port" />
+                    </label>
+                }
             </div>
 
             @if (!_frontless)
@@ -56,6 +59,10 @@
                 else if (_internal)
                 {
                     <text>Reachable by sibling apps as <span class="mono">@App:@_port</span>. Image and port apply on the next deploy.</text>
+                }
+                else if (_daemon)
+                {
+                    <text>Nothing connects to it, so it has no domain and no port. The image applies on the next deploy (in place, brief downtime).</text>
                 }
                 else
                 {
@@ -149,7 +156,8 @@
     private string? _image;
     private bool _internal;
     private bool _direct;
-    private bool _frontless => _internal || _direct;
+    private bool _daemon;
+    private bool _frontless => _internal || _direct || _daemon;
     private string _domain = string.Empty;
     private int _port;
     private TlsMode _tlsMode = TlsMode.Managed;
@@ -192,8 +200,9 @@
         _image = app.Image;
         _internal = app.Kind == AppKind.Internal;
         _direct = app.Kind == AppKind.Direct;
+        _daemon = app.Kind == AppKind.Daemon;
         _domain = app.Domain ?? string.Empty;
-        _port = app.InternalPort;
+        _port = app.InternalPort ?? 0;
         _tlsMode = app.TlsMode;
 
         if (!_frontless)
@@ -213,7 +222,7 @@
         try
         {
             await Sender.Send(new UpdateAppHandler.Request(
-                App, _image!, _port, _actor,
+                App, _image!, _daemon ? null : _port, _actor,
                 domain: _frontless ? null : _domain.Trim(),
                 tlsMode: _frontless ? null : _tlsMode));
             _saved = true;

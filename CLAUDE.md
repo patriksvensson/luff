@@ -26,11 +26,12 @@ place, live, across one or more servers, with the old version draining behind it
 ## Non-negotiables
 
 - **Luff orchestrates; CI builds.** Luff never builds images. Do not add image-build logic.
-- **Zero-downtime by default** — every **web** app deploys as a blue/green container swap. Two kinds are
+- **Zero-downtime by default** — every **web** app deploys as a blue/green container swap. Three kinds are
   exempt and deploy by in-place recreate (stable compose project + stable bare-name network alias), accepting
   brief downtime on an image change: **internal services** (`Kind = Internal`, e.g. a database) are stateful,
-  and **direct apps** (`Kind = Direct`) publish a fixed host port that cannot follow a container across a live
-  swap. These are the sanctioned exceptions to zero-downtime.
+  **direct apps** (`Kind = Direct`) publish a fixed host port that cannot follow a container across a live
+  swap, and **daemons** (`Kind = Daemon`) have nothing to swap traffic between. These are the sanctioned
+  exceptions to zero-downtime.
 - **API-first.** All capability lives in the application core; the REST API, the Blazor UI, and the CLI are
   projections of it. The CLI is the API's HTTP dogfooder.
 - **Single-agent is a degenerate case of multi-agent** — one box and a fleet are the same architecture.
@@ -80,11 +81,12 @@ deploy or rollback clears the stopped state and rolls out, bringing it back up o
 
 Concurrent deploys **queue per app and coalesce to the latest tag**. Rollback redeploys the previous tag
 through this exact pipeline. Blue/green renders each release as its own compose project
-(`luff-<app>-<deployment>`); the control plane renders the compose, the agent executes it. An **internal
-service** skips steps 3-5's route swap: it deploys to a **stable** project (`luff-<app>`) so `docker compose
-up` recreates in place, and carries **no domain**, which is exactly how the agent knows to skip the Caddy
-route. Sibling apps reach it over the shared network by its **bare name** (`postgres:5432`); reachability is
-same-host only (no overlay network), so an app and its datastore must attach to the same agent.
+(`luff-<app>-<deployment>`); the control plane renders the compose, the agent executes it. Every **frontless**
+kind (internal, direct, daemon) skips steps 3-5's route swap: it deploys to a **stable** project (`luff-<app>`)
+so `docker compose up` recreates in place, and carries **no domain**, which is exactly how the agent knows to
+skip the Caddy route. Sibling apps reach an internal service over the shared network by its **bare name**
+(`postgres:5432`); reachability is same-host only (no overlay network), so an app and its datastore must attach
+to the same agent.
 
 ## Domain model
 
@@ -93,7 +95,7 @@ Every persisted entity inherits the abstract `Entity` base — audit `CreatedAt`
 values); handlers never set them by hand. It is wired into the DbContext in `Program.cs` and, for the
 hermetic tests, through the shared `TestOptions.For` helper. Not every audit field is surfaced in the API.
 
-- **App** — the unit of deployment: a `kind` (`Web` | `Internal` | `Direct`), `image`, `internalPort`,
+- **App** — the unit of deployment: a `kind` (`Web` | `Internal` | `Direct` | `Daemon`), `image`, `internalPort`,
   encrypted, reveal-able `envVars`, `volumes`, a health check (`Docker`/`Http`/`Tcp`/`None`), a `stopped`
   desired run-state, current/previous tags. A **web** app also has a `domain`, a `tlsMode` (route
   fronted by Caddy), and an optional **basic-auth** gate (`basicAuthUsername` + encrypted, reveal-able
@@ -105,7 +107,13 @@ hermetic tests, through the shared `TestOptions.For` helper. Not every audit fie
   by Caddy; it publishes one or more loopback-bound host ports (`127.0.0.1:host:container`, Admin-managed on a
   dedicated `/apps/{name}/ports` endpoint) so it is reached directly on `host:port` (front with `tailscale
   serve` or a LAN bind for real exposure). Like an internal service it deploys in place, and its health is
-  limited to `Docker`/`Tcp`/`None`. Runs nowhere until attached to an agent.
+  limited to `Docker`/`Tcp`/`None`. A **daemon** is a background process nothing connects to (a metrics agent,
+  a log shipper, a queue worker): no domain, no published port, and **no `internalPort` at all** — the field is
+  rejected on create/update and comes back `null`, because `internalPort` only ever answers "where do I aim at
+  this", and nothing aims at a daemon. Health is limited to `Docker`/`None` (no port to probe) and defaults to
+  `Docker`. The create-time rule across all kinds: default to the image's own HEALTHCHECK, and default to `Tcp`
+  only where a port exists to probe (internal + direct). `Kind` is immutable after create.
+  Runs nowhere until attached to an agent.
 - **Agent** — a registered host; hashed per-agent enrollment token; status pending | connected | disconnected.
 - **AppAgent** - the app-agent attachment; carries the per-agent running tag (may lag, causing tag drift) plus
   the last agent-reported runtime health (healthy | unhealthy | starting | stopped | unknown). No per-agent

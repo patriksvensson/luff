@@ -31,6 +31,30 @@ public sealed class DockerComposeRendererTests
     }
 
     [Fact]
+    public void Should_Render_A_Daemon_With_No_Ports_And_No_Healthcheck()
+    {
+        // Given
+        var app = new App
+        {
+            Name = "datadog",
+            Kind = AppKind.Daemon,
+            Image = "datadog/agent",
+            Domain = null,
+            InternalPort = 0,
+        };
+
+        // When
+        var result = DockerComposeRenderer.Render(
+            app, Guid.NewGuid(), "7", [], [], []);
+
+        // Then
+        result.ShouldSatisfyAllConditions(
+            r => r.ShouldContain("name: luff-datadog\n"),
+            r => r.ShouldNotContain("ports:"),
+            r => r.ShouldNotContain("healthcheck:"));
+    }
+
+    [Fact]
     public void Should_Render_The_App_As_A_Compose_Project()
     {
         // Given

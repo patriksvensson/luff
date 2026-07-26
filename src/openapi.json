@@ -2563,7 +2563,8 @@
         "enum": [
           "Web",
           "Internal",
-          "Direct"
+          "Direct",
+          "Daemon"
         ],
         "type": "string"
       },
@@ -2600,7 +2601,8 @@
           },
           "internalPort": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "format": "int32"
+            "format": "int32",
+            "nullable": true
           },
           "stopped": {
             "type": "boolean"
@@ -2774,7 +2776,8 @@
           },
           "internalPort": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "format": "int32"
+            "format": "int32",
+            "nullable": true
           },
           "tlsMode": {
             "$ref": "#/components/schemas/TlsMode"
@@ -3361,7 +3364,8 @@
           },
           "internalPort": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "format": "int32"
+            "format": "int32",
+            "nullable": true
           },
           "tlsMode": {
             "$ref": "#/components/schemas/TlsMode"

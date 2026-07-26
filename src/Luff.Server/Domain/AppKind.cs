@@ -19,4 +19,10 @@ public enum AppKind
     /// Usable for things like tailnets.
     /// </summary>
     Direct = 2,
+
+    /// <summary>
+    /// A background process nothing connects to (e.g. a metrics agent or a queue worker).
+    /// It has no domain, no published port, and no internal port
+    /// </summary>
+    Daemon = 3,
 }

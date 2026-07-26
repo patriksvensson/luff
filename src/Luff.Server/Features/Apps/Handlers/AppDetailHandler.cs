@@ -48,12 +48,13 @@ public sealed class AppDetail
     public AppKind Kind { get; }
     public bool Internal { get; }
     public bool Direct { get; }
+    public bool Daemon { get; }
     public bool Stopped { get; }
     public string Image { get; }
     public string? Domain { get; }
     public string? InternalHost { get; }
     public bool AutoDomain { get; }
-    public int InternalPort { get; }
+    public int? InternalPort { get; }
     public string? CurrentTag { get; }
     public string? PreviousTag { get; }
     public string TlsLabel { get; }
@@ -67,15 +68,17 @@ public sealed class AppDetail
     public IReadOnlyList<AppDeploymentLine> Deployments { get; }
 
     public AppDetail(
-        string name, AppKind kind, bool @internal, bool direct, bool stopped, string image, string? domain,
-        string? internalHost, bool autoDomain, int internalPort, string? currentTag, string? previousTag,
-        string tlsLabel, bool tlsTrusted, string tlsMode, bool https, AppHealthState state, string? stateDetail,
-        int behindCount, IReadOnlyList<AppMachineLine> machines, IReadOnlyList<AppDeploymentLine> deployments)
+        string name, AppKind kind, bool @internal, bool direct, bool daemon, bool stopped, string image,
+        string? domain, string? internalHost, bool autoDomain, int? internalPort, string? currentTag,
+        string? previousTag, string tlsLabel, bool tlsTrusted, string tlsMode, bool https, AppHealthState state,
+        string? stateDetail, int behindCount, IReadOnlyList<AppMachineLine> machines,
+        IReadOnlyList<AppDeploymentLine> deployments)
     {
         Name = name;
         Kind = kind;
         Internal = @internal;
         Direct = direct;
+        Daemon = daemon;
         Stopped = stopped;
         Image = image;
         Domain = domain;
@@ -173,26 +176,27 @@ public sealed class AppDetailHandler : IRequestHandler<AppDetailHandler.Request,
 
         var isInternal = app.Kind == AppKind.Internal;
         var isDirect = app.Kind == AppKind.Direct;
+        var isDaemon = app.Kind == AppKind.Daemon;
         var autoDomain = AppHealth.IsAutoDomain(app.Domain);
 
         // Public-URL scheme: a real domain is reached over HTTPS whether Caddy (managed) or a load balancer
-        // (external) terminates it. sslip.io defaults are plain HTTP. Internal and direct apps are not exposed.
-        var https = !isInternal && !isDirect && !autoDomain;
-        var (tlsLabel, tlsTrusted) = isInternal
-            ? ("Internal", false)
-            : isDirect
-                ? ("Direct", false)
-                : app.TlsMode == TlsMode.External
-                    ? ("External", false)
-                    : autoDomain
-                        ? ("Plain HTTP", false)
-                        : ("Publicly trusted", true);
+        // (external) terminates it. sslip.io defaults are plain HTTP. Only a web app is exposed at all.
+        var https = app.IsCaddyFronted && !autoDomain;
+        var (tlsLabel, tlsTrusted) = app.Kind switch
+        {
+            AppKind.Internal => ("Internal", false),
+            AppKind.Direct => ("Direct", false),
+            AppKind.Daemon => ("Not reachable", false),
+            _ when app.TlsMode == TlsMode.External => ("External", false),
+            _ when autoDomain => ("Plain HTTP", false),
+            _ => ("Publicly trusted", true),
+        };
 
         var internalHost = isInternal ? $"{app.Name}:{app.InternalPort}" : null;
 
         return new AppDetail(
-            app.Name, app.Kind, isInternal, isDirect, app.Stopped, app.Image, app.Domain, internalHost, autoDomain,
-            app.InternalPort, app.CurrentImageTag, app.PreviousImageTag,
+            app.Name, app.Kind, isInternal, isDirect, isDaemon, app.Stopped, app.Image, app.Domain, internalHost,
+            autoDomain, app.IsReachable ? app.InternalPort : null, app.CurrentImageTag, app.PreviousImageTag,
             tlsLabel, tlsTrusted, app.TlsMode.ToString(), https,
             state, detail, machines.Count(machine => machine.Behind), machines, lines);
     }

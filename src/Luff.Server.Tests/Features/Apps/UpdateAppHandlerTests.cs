@@ -181,6 +181,39 @@ public sealed class UpdateAppHandlerTests
     }
 
     [Fact]
+    public async Task Should_Update_A_Daemon_Without_A_Port()
+    {
+        // Given
+        using var fixture = new AppsFixture();
+        await fixture.HasDaemonApp("datadog", "datadog/agent");
+
+        // When
+        var result = await fixture.UpdateApp(new UpdateAppHandler.Request(
+            "datadog", "datadog/agent:7", null, "operator@example.com"));
+
+        // Then
+        result.ShouldSatisfyAllConditions(
+            app => app.Image.ShouldBe("datadog/agent:7"),
+            app => app.InternalPort.ShouldBeNull());
+    }
+
+    [Fact]
+    public async Task Should_Throw_When_A_Daemon_Is_Given_A_Port()
+    {
+        // Given
+        using var fixture = new AppsFixture();
+        await fixture.HasDaemonApp("datadog", "datadog/agent");
+
+        // When
+        var exception = await Record.ExceptionAsync(() =>
+            fixture.UpdateApp(new UpdateAppHandler.Request(
+                "datadog", "datadog/agent:7", 8125, "operator@example.com")));
+
+        // Then
+        exception.ShouldBeOfType<DaemonAppPortException>();
+    }
+
+    [Fact]
     public async Task Should_Publish_An_App_Updated_Event()
     {
         // Given

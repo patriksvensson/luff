@@ -208,6 +208,73 @@ public sealed class CreateAppHandlerTests
     }
 
     [Fact]
+    public async Task Should_Create_A_Daemon_Without_A_Domain_Or_A_Port()
+    {
+        // Given
+        using var fixture = new AppsFixture();
+
+        // When
+        var result = await fixture.CreateApp(
+            new CreateAppHandler.Request("datadog", "datadog/agent", null, "operator@example.com", kind: AppKind.Daemon));
+
+        // Then
+        result.ShouldSatisfyAllConditions(
+            app => app.Kind.ShouldBe(AppKind.Daemon),
+            app => app.Domain.ShouldBeNull(),
+            app => app.InternalPort.ShouldBeNull(),
+            app => app.HealthCheck.Type.ShouldBe(AppHealthCheckType.Docker));
+    }
+
+    [Fact]
+    public async Task Should_Throw_When_A_Daemon_Is_Given_A_Domain()
+    {
+        // Given
+        using var fixture = new AppsFixture();
+
+        // When
+        var exception = await Record.ExceptionAsync(() =>
+            fixture.CreateApp(new CreateAppHandler.Request(
+                "datadog", "datadog/agent", null, "operator@example.com",
+                kind: AppKind.Daemon, domain: "datadog.example.com")));
+
+        // Then
+        exception.ShouldBeOfType<DaemonAppDomainException>();
+    }
+
+    [Fact]
+    public async Task Should_Throw_When_A_Daemon_Is_Given_A_Port()
+    {
+        // Given
+        using var fixture = new AppsFixture();
+
+        // When
+        var exception = await Record.ExceptionAsync(() =>
+            fixture.CreateApp(new CreateAppHandler.Request(
+                "datadog", "datadog/agent", 8125, "operator@example.com", kind: AppKind.Daemon)));
+
+        // Then
+        exception.ShouldBeOfType<DaemonAppPortException>();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(70000)]
+    public async Task Should_Throw_When_A_Reachable_App_Has_No_Usable_Port(int? port)
+    {
+        // Given
+        using var fixture = new AppsFixture();
+
+        // When
+        var exception = await Record.ExceptionAsync(() =>
+            fixture.CreateApp(new CreateAppHandler.Request(
+                "postgres", "postgres", port, "operator@example.com", kind: AppKind.Internal)));
+
+        // Then
+        exception.ShouldBeOfType<InvalidInternalPortException>();
+    }
+
+    [Fact]
     public async Task Should_Publish_An_App_Created_Event()
     {
         // Given

@@ -58,7 +58,7 @@
     private AppHealthCheckType? _type;
     private string? _endpoint;
     private int _timeout = 300;
-    private bool _internal;
+    private AppKind _kind = AppKind.Web;
     private bool _busy;
     private bool _saved;
     private string? _error;
@@ -75,12 +75,17 @@
         new(AppHealthCheckType.None, "None", "Don't gate on readiness. A crash-looping container is still caught.");
 
     // Every deploy also runs a crash-loop stabilization check, so these only add readiness gating on top.
-    private Option[] AvailableOptions => _internal ? [Docker, Tcp, None] : [Docker, Http, Tcp, None];
+    private Option[] AvailableOptions => _kind switch
+    {
+        AppKind.Internal or AppKind.Direct => [Docker, Tcp, None],
+        AppKind.Daemon => [Docker, None],
+        _ => [Docker, Http, Tcp, None],
+    };
 
     protected override async Task OnInitializedAsync()
     {
         var app = await Sender.Send(new GetAppHandler.Request(App));
-        _internal = app.Kind == AppKind.Internal;
+        _kind = app.Kind;
         _type = app.HealthCheck.Type;
         _endpoint = app.HealthCheck.Endpoint;
         _timeout = app.HealthCheck.TimeoutSeconds;

@@ -68,6 +68,10 @@ else
                             {
                                 <span class="chip">direct</span>
                             }
+                            else if (app.Daemon)
+                            {
+                                <span class="chip">daemon</span>
+                            }
                             else if (app.AutoDomain)
                             {
                                 <span class="chip">auto domain</span>
@@ -82,7 +86,7 @@ else
                             {
                                 @app.InternalHost
                             }
-                            else if (app.Direct)
+                            else if (app.Direct || app.Daemon)
                             {
                                 @app.Image
                             }
@@ -137,7 +141,7 @@ else
 
             <label class="field">
                 <span class="field-label">Name</span>
-                <input class="input mono" @bind="_name" @bind:event="oninput" placeholder="@(Direct ? "e.g. grafana" : Internal ? "e.g. postgres" : "e.g. web")" />
+                <input class="input mono" @bind="_name" @bind:event="oninput" placeholder="@NamePlaceholder" />
             </label>
 
             <label class="field">
@@ -146,12 +150,13 @@ else
                     <option value="Web">Web app: public, fronted by Caddy with a domain</option>
                     <option value="Internal">Internal service: private, reachable only by sibling apps</option>
                     <option value="Direct">Direct: private, reached on published host ports (tailnet / LAN)</option>
+                    <option value="Daemon">Daemon: a background process nothing connects to</option>
                 </select>
             </label>
 
             <label class="field">
                 <span class="field-label">Image</span>
-                <input class="input mono" @bind="_image" @bind:event="oninput" placeholder="@(Direct ? "grafana/grafana" : Internal ? "postgres" : "ghcr.io/acme/web")" />
+                <input class="input mono" @bind="_image" @bind:event="oninput" placeholder="@ImagePlaceholder" />
             </label>
 
             @if (!Frontless)
@@ -177,16 +182,27 @@ else
             }
             else
             {
-                <label class="field field-port">
-                    <span class="field-label">@(Direct ? "Container port" : "Service port")</span>
-                    <input class="input mono" type="number" min="1" max="65535" @bind="_port" @bind:event="oninput" placeholder="e.g. @(Direct ? "3000" : "5432")" />
-                </label>
+                @if (!Daemon)
+                {
+                    <label class="field field-port">
+                        <span class="field-label">@(Direct ? "Container port" : "Service port")</span>
+                        <input class="input mono" type="number" min="1" max="65535" @bind="_port" @bind:event="oninput" placeholder="e.g. @(Direct ? "3000" : "5432")" />
+                    </label>
+                }
 
                 @if (Direct)
                 {
                     <p class="new-app-hint">
                         Reached on published host ports, which you add on its <b>Ports</b> tab after creating.
                         Front those ports over your tailnet or LAN yourself (e.g. <span class="mono">tailscale serve</span>).
+                        Deploys recreate it in place (brief downtime).
+                    </p>
+                }
+                else if (Daemon)
+                {
+                    <p class="new-app-hint">
+                        Nothing connects to it, so it has no domain and no port. Readiness is whatever the image's own
+                        <span class="mono">HEALTHCHECK</span> says, and a crash-looping container still fails the deploy.
                         Deploys recreate it in place (brief downtime).
                     </p>
                 }
@@ -232,13 +248,30 @@ else
 
     private bool Internal => _kind == AppKind.Internal;
     private bool Direct => _kind == AppKind.Direct;
+    private bool Daemon => _kind == AppKind.Daemon;
     private bool Frontless => _kind != AppKind.Web;
+
+    private string NamePlaceholder => _kind switch
+    {
+        AppKind.Internal => "e.g. postgres",
+        AppKind.Direct => "e.g. grafana",
+        AppKind.Daemon => "e.g. datadog-agent",
+        _ => "e.g. web",
+    };
+
+    private string ImagePlaceholder => _kind switch
+    {
+        AppKind.Internal => "postgres",
+        AppKind.Direct => "grafana/grafana",
+        AppKind.Daemon => "datadog/agent",
+        _ => "ghcr.io/acme/web",
+    };
 
     private bool CanCreate =>
         !string.IsNullOrWhiteSpace(_name)
         && !string.IsNullOrWhiteSpace(_image)
         && (Frontless || !string.IsNullOrWhiteSpace(_domain))
-        && int.TryParse(_port, out var port) && port is >= 1 and <= 65535;
+        && (Daemon || (int.TryParse(_port, out var port) && port is >= 1 and <= 65535));
 
     protected override async Task OnInitializedAsync()
     {
@@ -311,7 +344,7 @@ else
         try
         {
             var created = await Sender.Send(new CreateAppHandler.Request(
-                _name.Trim(), _image.Trim(), int.Parse(_port), _actor,
+                _name.Trim(), _image.Trim(), Daemon ? null : int.Parse(_port), _actor,
                 kind: _kind,
                 domain: Frontless ? null : _domain.Trim(),
                 tlsMode: Frontless ? null : _tlsMode));

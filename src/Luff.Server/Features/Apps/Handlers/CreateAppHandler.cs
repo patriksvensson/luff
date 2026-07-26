@@ -9,14 +9,14 @@ public sealed class CreateAppHandler : IRequestHandler<CreateAppHandler.Request,
     {
         public string Name { get; }
         public string Image { get; }
-        public int InternalPort { get; }
+        public int? InternalPort { get; }
         public string Actor { get; }
         public AppKind? Kind { get; }
         public string? Domain { get; }
         public TlsMode? TlsMode { get; }
 
         public Request(
-            string name, string image, int internalPort, string actor,
+            string name, string image, int? internalPort, string actor,
             AppKind? kind = null, string? domain = null, TlsMode? tlsMode = null)
         {
             Name = name ?? throw new ArgumentNullException(nameof(name));
@@ -55,12 +55,12 @@ public sealed class CreateAppHandler : IRequestHandler<CreateAppHandler.Request,
         {
             if (domain is not null)
             {
-                if (kind == AppKind.Internal)
+                throw kind switch
                 {
-                    throw new InternalServiceDomainException();
-                }
-
-                throw new DirectAppDomainException();
+                    AppKind.Internal => new InternalServiceDomainException(),
+                    AppKind.Daemon => new DaemonAppDomainException(),
+                    _ => new DirectAppDomainException(),
+                };
             }
 
             if (AppKinds.IsReservedName(request.Name))
@@ -75,11 +75,14 @@ public sealed class CreateAppHandler : IRequestHandler<CreateAppHandler.Request,
             Kind = kind,
             Image = request.Image,
             Domain = domain,
-            InternalPort = request.InternalPort,
+            InternalPort = AppKinds.ResolvePort(kind, request.InternalPort),
             // TLS is only meaningful for a web app's route; an internal service keeps the default and ignores it.
             TlsMode = request.TlsMode ?? TlsMode.Managed,
-            // An internal service has no HTTP endpoint, so default it to the agent-side TCP readiness probe.
-            HealthCheckType = kind == AppKind.Web ? AppHealthCheckType.Docker : AppHealthCheckType.Tcp,
+            // Default to the image's own HEALTHCHECK, except where there is a port to probe: an internal service
+            // and a direct app have no HTTP endpoint, so they get the agent-side TCP readiness probe.
+            HealthCheckType = kind is AppKind.Internal or AppKind.Direct
+                ? AppHealthCheckType.Tcp
+                : AppHealthCheckType.Docker,
         };
 
         _database.Apps.Add(app);
@@ -101,7 +104,7 @@ public sealed class CreateAppHandler : IRequestHandler<CreateAppHandler.Request,
 public static class CreateAppHandlerExtensions
 {
     public static async Task<AppResponse> CreateApp(
-        this ISender sender, string name, string image, int internalPort, string actor,
+        this ISender sender, string name, string image, int? internalPort, string actor,
         AppKind? kind = null, string? domain = null, TlsMode? tlsMode = null,
         CancellationToken cancellationToken = default)
     {

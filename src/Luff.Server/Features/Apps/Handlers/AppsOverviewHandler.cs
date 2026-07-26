@@ -5,6 +5,7 @@ public sealed class AppOverviewRow
     public string Name { get; }
     public bool Internal { get; }
     public bool Direct { get; }
+    public bool Daemon { get; }
     public string Image { get; }
     public string? Domain { get; }
     public string? InternalHost { get; }
@@ -17,13 +18,14 @@ public sealed class AppOverviewRow
     public string LastDeploy { get; }
 
     public AppOverviewRow(
-        string name, bool @internal, bool direct, string image, string? domain, string? internalHost,
+        string name, bool @internal, bool direct, bool daemon, string image, string? domain, string? internalHost,
         bool autoDomain, bool https, string? currentTag, int machineCount, AppHealthState state,
         string? stateDetail, string lastDeploy)
     {
         Name = name;
         Internal = @internal;
         Direct = direct;
+        Daemon = daemon;
         Image = image;
         Domain = domain;
         InternalHost = internalHost;
@@ -109,11 +111,12 @@ public sealed class AppsOverviewHandler : IRequestHandler<AppsOverviewHandler.Re
 
         var isInternal = app.Kind == AppKind.Internal;
         var isDirect = app.Kind == AppKind.Direct;
+        var isDaemon = app.Kind == AppKind.Daemon;
         var autoDomain = AppHealth.IsAutoDomain(app.Domain);
         var internalHost = isInternal ? $"{app.Name}:{app.InternalPort}" : null;
         return new AppOverviewRow(
-            app.Name, isInternal, isDirect, app.Image, app.Domain, internalHost, autoDomain,
-            https: !isInternal && !isDirect && !autoDomain,
+            app.Name, isInternal, isDirect, isDaemon, app.Image, app.Domain, internalHost, autoDomain,
+            https: app.IsCaddyFronted && !autoDomain,
             app.CurrentImageTag, attachments.Count, state, detail, AppHealth.LastDeployText(latest, now));
     }
 }

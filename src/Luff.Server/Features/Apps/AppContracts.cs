@@ -6,11 +6,11 @@ public sealed class CreateAppRequest
     public AppKind? Kind { get; }
     public string Image { get; }
     public string? Domain { get; }
-    public int InternalPort { get; }
+    public int? InternalPort { get; }
     public TlsMode? TlsMode { get; }
 
     public CreateAppRequest(
-        string name, string image, int internalPort,
+        string name, string image, int? internalPort,
         AppKind? kind = null, string? domain = null, TlsMode? tlsMode = null)
     {
         Name = name ?? throw new ArgumentNullException(nameof(name));
@@ -26,10 +26,10 @@ public sealed class UpdateAppRequest
 {
     public string Image { get; }
     public string? Domain { get; }
-    public int InternalPort { get; }
+    public int? InternalPort { get; }
     public TlsMode? TlsMode { get; }
 
-    public UpdateAppRequest(string image, int internalPort, string? domain = null, TlsMode? tlsMode = null)
+    public UpdateAppRequest(string image, int? internalPort, string? domain = null, TlsMode? tlsMode = null)
     {
         Image = image ?? throw new ArgumentNullException(nameof(image));
         InternalPort = internalPort;
@@ -59,14 +59,14 @@ public sealed class AppResponse
     public string Image { get; }
     public string? Domain { get; }
     public TlsMode TlsMode { get; }
-    public int InternalPort { get; }
+    public int? InternalPort { get; }
     public bool Stopped { get; }
     public string? CurrentImageTag { get; }
     public string? PreviousImageTag { get; }
     public HealthCheckContract HealthCheck { get; }
 
     public AppResponse(
-        string name, AppKind kind, string image, string? domain, TlsMode tlsMode, int internalPort, bool stopped,
+        string name, AppKind kind, string image, string? domain, TlsMode tlsMode, int? internalPort, bool stopped,
         string? currentImageTag, string? previousImageTag, HealthCheckContract healthCheck)
     {
         Name = name ?? throw new ArgumentNullException(nameof(name));

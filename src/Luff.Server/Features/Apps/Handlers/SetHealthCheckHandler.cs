@@ -36,6 +36,12 @@ public sealed class SetHealthCheckHandler : IRequestHandler<SetHealthCheckHandle
                 "Only a web app can use an HTTP health check. Use docker, tcp, or none");
         }
 
+        if (!app.IsReachable && request.Type == AppHealthCheckType.Tcp)
+        {
+            throw new InvalidHealthCheckException(
+                "A daemon has no port to probe. Use docker or none");
+        }
+
         var timeout = request.TimeoutSeconds == 0 ? 300 : request.TimeoutSeconds;
         if (timeout < 0)
         {

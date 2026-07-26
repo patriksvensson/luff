@@ -113,4 +113,34 @@ public sealed class SetHealthCheckHandlerTests
         // Then
         exception.ShouldBeOfType<InvalidHealthCheckException>();
     }
+
+    [Fact]
+    public async Task Should_Throw_On_A_Tcp_Health_Check_For_A_Daemon()
+    {
+        // Given
+        using var fixture = new AppsFixture();
+        await fixture.HasDaemonApp("datadog", "datadog/agent");
+
+        // When
+        var exception = await Record.ExceptionAsync(() =>
+            fixture.SetHealthCheck("datadog", AppHealthCheckType.Tcp, null, 30));
+
+        // Then
+        exception.ShouldBeOfType<InvalidHealthCheckException>();
+    }
+
+    [Fact]
+    public async Task Should_Persist_A_None_Health_Check_For_A_Daemon()
+    {
+        // Given
+        using var fixture = new AppsFixture();
+        await fixture.HasDaemonApp("datadog", "datadog/agent");
+
+        // When
+        await fixture.SetHealthCheck("datadog", AppHealthCheckType.None, null, 30);
+
+        // Then
+        (await fixture.GetAppFromDatabase("datadog")).ShouldNotBeNull()
+            .HealthCheckType.ShouldBe(AppHealthCheckType.None);
+    }
 }

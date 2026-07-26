@@ -12,13 +12,13 @@ public sealed class UpdateAppHandler : IRequestHandler<UpdateAppHandler.Request,
     {
         public string Name { get; }
         public string Image { get; }
-        public int InternalPort { get; }
+        public int? InternalPort { get; }
         public string Actor { get; }
         public string? Domain { get; }
         public TlsMode? TlsMode { get; }
 
         public Request(
-            string name, string image, int internalPort, string actor,
+            string name, string image, int? internalPort, string actor,
             string? domain = null, TlsMode? tlsMode = null)
         {
             Name = name ?? throw new ArgumentNullException(nameof(name));
@@ -54,16 +54,16 @@ public sealed class UpdateAppHandler : IRequestHandler<UpdateAppHandler.Request,
         {
             if (domain is not null)
             {
-                if (app.Kind == AppKind.Internal)
+                throw app.Kind switch
                 {
-                    throw new InternalServiceDomainException();
-                }
-
-                throw new DirectAppDomainException();
+                    AppKind.Internal => new InternalServiceDomainException(),
+                    AppKind.Daemon => new DaemonAppDomainException(),
+                    _ => new DirectAppDomainException(),
+                };
             }
 
             app.Image = request.Image;
-            app.InternalPort = request.InternalPort;
+            app.InternalPort = AppKinds.ResolvePort(app.Kind, request.InternalPort);
             await _database.SaveChangesAsync(cancellationToken);
             await PublishUpdatedAsync(app, request.Actor, cancellationToken);
             return app.ToResponse();
@@ -79,7 +79,7 @@ public sealed class UpdateAppHandler : IRequestHandler<UpdateAppHandler.Request,
 
         app.Image = request.Image;
         app.Domain = domain;
-        app.InternalPort = request.InternalPort;
+        app.InternalPort = AppKinds.ResolvePort(app.Kind, request.InternalPort);
         app.TlsMode = request.TlsMode ?? TlsMode.Managed;
 
         await _database.SaveChangesAsync(cancellationToken);
@@ -136,7 +136,7 @@ public sealed class UpdateAppHandler : IRequestHandler<UpdateAppHandler.Request,
 public static class UpdateAppHandlerExtensions
 {
     public static async Task<AppResponse> UpdateApp(
-        this ISender sender, string name, string image, int internalPort, string actor,
+        this ISender sender, string name, string image, int? internalPort, string actor,
         string? domain = null, TlsMode? tlsMode = null, CancellationToken cancellationToken = default)
     {
         return await sender.Send(

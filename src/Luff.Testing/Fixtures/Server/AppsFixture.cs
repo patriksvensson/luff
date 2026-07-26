@@ -174,6 +174,11 @@ public sealed class AppsFixture : IDisposable
         await HasApp(name, image, domain: null, internalPort, kind: AppKind.Internal);
     }
 
+    public async Task HasDaemonApp(string name = "datadog", string image = "datadog/agent")
+    {
+        await HasApp(name, image, domain: null, internalPort: 0, kind: AppKind.Daemon);
+    }
+
     public async Task HasAttachment(string appName, string agentName)
     {
         await using var context = CreateContext();
