@@ -23,7 +23,8 @@ public sealed class DeployEngine
     }
 
     public async Task<Deployment> QueueDeploymentAsync(
-        App app, string tag, string triggeredBy, CancellationToken cancellationToken = default)
+        App app, string tag, string? title, string? description, string triggeredBy,
+        CancellationToken cancellationToken = default)
     {
         if (app.Stopped)
         {
@@ -46,6 +47,10 @@ public sealed class DeployEngine
             throw new InvalidImageTagException(tag);
         }
 
+        // Resolved before anything is mutated below: a pending row still carries its old tag here, so it only
+        // matches the inheritance lookup when this trigger re-pushes the very same release.
+        var notes = await ResolveNotesAsync(app.Name, tag, title, description, cancellationToken);
+
         var queued = await _database.Deployments.FirstOrDefaultAsync(
             deployment => deployment.AppName == app.Name && deployment.Status == DeploymentStatus.Pending,
             cancellationToken);
@@ -59,6 +64,8 @@ public sealed class DeployEngine
                 Tag = tag,
                 Status = DeploymentStatus.Pending,
                 TriggeredBy = triggeredBy,
+                Title = notes.Title,
+                Description = notes.Description,
             };
 
             _database.Deployments.Add(queued);
@@ -68,6 +75,8 @@ public sealed class DeployEngine
             // Coalescing onto an existing pending deploy: the latest trigger owns the resulting rollout.
             queued.Tag = tag;
             queued.TriggeredBy = triggeredBy;
+            queued.Title = notes.Title;
+            queued.Description = notes.Description;
         }
 
         await _database.SaveChangesAsync(cancellationToken);
@@ -196,6 +205,8 @@ public sealed class DeployEngine
             Message = $"{deployment.AppName} @ {deployment.Tag} is live across {deployment.Agents.Count} "
                 + (deployment.Agents.Count == 1 ? "machine." : "machines."),
             App = deployment.AppName,
+            Subject = deployment.Title,
+            Detail = deployment.Description,
         }, cancellationToken);
         await TryStartNextDeploymentAsync(deployment.AppName, cancellationToken);
     }
@@ -261,7 +272,7 @@ public sealed class DeployEngine
 
             if (app.Stopped)
             {
-                // A stopped app stays stopped across reconnects; don't silently redeploy it.
+                // A stopped app stays stopped across reconnects; don't silently redeploy it
                 continue;
             }
 
@@ -345,6 +356,28 @@ public sealed class DeployEngine
                 },
             });
         }
+    }
+
+    private async Task<(string? Title, string? Description)> ResolveNotesAsync(
+        string appName, string tag, string? title, string? description, CancellationToken cancellationToken)
+    {
+        var suppliedTitle = DeploymentNotes.Title(title);
+        var suppliedDescription = DeploymentNotes.Description(description);
+
+        if (suppliedTitle is not null || suppliedDescription is not null)
+        {
+            return (suppliedTitle, suppliedDescription);
+        }
+
+        var noted = await _database.Deployments
+            .Where(deployment => deployment.AppName == appName
+                && deployment.Tag == tag
+                && (deployment.Title != null || deployment.Description != null))
+            .ToListAsync(cancellationToken);
+
+        var latest = noted.OrderByDescending(deployment => deployment.CreatedAt).FirstOrDefault();
+
+        return (latest?.Title, latest?.Description);
     }
 
     private async Task<IReadOnlyList<string>> AttachedAgentsAsync(string appName, CancellationToken cancellationToken)
@@ -461,6 +494,8 @@ public sealed class DeployEngine
             Message = $"{deployment.AppName} @ {deployment.Tag}{suffix}: {detail}",
             App = deployment.AppName,
             Agent = agent,
+            Subject = deployment.Title,
+            Detail = deployment.Description,
         }, cancellationToken);
     }
 }

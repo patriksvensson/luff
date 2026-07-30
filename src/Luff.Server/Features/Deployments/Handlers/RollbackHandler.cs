@@ -26,14 +26,15 @@ public sealed class RollbackHandler : IRequestHandler<RollbackHandler.Request, D
     public async Task<DeploymentResponse> Handle(Request request, CancellationToken cancellationToken)
     {
         var app = await _database.Apps.FindAsync([request.Name], cancellationToken)
-            ?? throw new AppNotFoundException(request.Name);
+                  ?? throw new AppNotFoundException(request.Name);
 
         var tag = app.PreviousImageTag
-            ?? throw new NoPreviousDeploymentException(request.Name);
+                  ?? throw new NoPreviousDeploymentException(request.Name);
 
         app.Stopped = false;
 
-        var queued = await _engine.QueueDeploymentAsync(app, tag, request.Actor, cancellationToken);
+        var queued = await _engine.QueueDeploymentAsync(
+            app, tag, title: null, description: null, request.Actor, cancellationToken);
 
         return queued.ToResponse();
     }

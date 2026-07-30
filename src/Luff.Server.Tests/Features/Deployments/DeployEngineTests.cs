@@ -663,6 +663,50 @@ public sealed class DeployEngineTests
     }
 
     [Fact]
+    public async Task Should_Carry_The_Release_Notes_Onto_The_Deploy_Succeeded_Alert()
+    {
+        // Given
+        using var fixture = new DeploymentsFixture();
+        await fixture.HasApp("web");
+        await fixture.HasAttachment("web", "agent-1");
+        var deployment = await fixture.TriggerDeployment(
+            "web", "v2", "Fix checkout race condition", "Bumps stripe sdk, adds retry on 429.");
+
+        // When
+        await fixture.DeployEngine.HandleDeployResultAsync("agent-1", deployment.Id, healthy: true, null);
+
+        // Then
+        var evt = fixture.Events.Published.ShouldHaveSingleItem();
+        evt.ShouldSatisfyAllConditions(
+            a => a.Kind.ShouldBe(AuditEventKind.DeploySucceeded),
+            a => a.Title.ShouldBe("Deploy succeeded: web"),
+            a => a.Subject.ShouldBe("Fix checkout race condition"),
+            a => a.Detail.ShouldBe("Bumps stripe sdk, adds retry on 429."));
+    }
+
+    [Fact]
+    public async Task Should_Carry_The_Release_Notes_Onto_The_Deploy_Failed_Alert()
+    {
+        // Given
+        using var fixture = new DeploymentsFixture();
+        await fixture.HasApp("web");
+        await fixture.HasAttachment("web", "agent-1");
+        var deployment = await fixture.TriggerDeployment(
+            "web", "v2", "Fix checkout race condition", "Bumps stripe sdk, adds retry on 429.");
+
+        // When
+        await fixture.DeployEngine.HandleDeployResultAsync(
+            "agent-1", deployment.Id, healthy: false, "the container exited with code 1");
+
+        // Then
+        var evt = fixture.Events.Published.ShouldHaveSingleItem();
+        evt.ShouldSatisfyAllConditions(
+            a => a.Kind.ShouldBe(AuditEventKind.DeployFailed),
+            a => a.Subject.ShouldBe("Fix checkout race condition"),
+            a => a.Detail.ShouldBe("Bumps stripe sdk, adds retry on 429."));
+    }
+
+    [Fact]
     public async Task Should_Refuse_To_Queue_A_Deployment_For_A_Stopped_App()
     {
         // Given
@@ -672,7 +716,8 @@ public sealed class DeployEngineTests
 
         // When
         var exception = await Record.ExceptionAsync(() =>
-            fixture.DeployEngine.QueueDeploymentAsync(app!, "v1", Actors.System));
+            fixture.DeployEngine.QueueDeploymentAsync(
+                app!, "v1", title: null, description: null, Actors.System));
 
         // Then
         exception.ShouldBeOfType<AppStoppedException>();

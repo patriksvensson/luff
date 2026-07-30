@@ -9,12 +9,16 @@ public sealed class TriggerDeploymentHandler : IRequestHandler<TriggerDeployment
     {
         public string Name { get; }
         public string? Tag { get; }
+        public string? Title { get; }
+        public string? Description { get; }
         public string Actor { get; }
 
-        public Request(string name, string? tag, string actor)
+        public Request(string name, string? tag, string? title, string? description, string actor)
         {
             Name = name ?? throw new ArgumentNullException(nameof(name));
             Tag = tag;
+            Title = title;
+            Description = description;
             Actor = actor ?? throw new ArgumentNullException(nameof(actor));
         }
     }
@@ -35,7 +39,8 @@ public sealed class TriggerDeploymentHandler : IRequestHandler<TriggerDeployment
 
         app.Stopped = false;
 
-        var queued = await _engine.QueueDeploymentAsync(app, tag, request.Actor, cancellationToken);
+        var queued = await _engine.QueueDeploymentAsync(
+            app, tag, request.Title, request.Description, request.Actor, cancellationToken);
 
         return queued.ToResponse();
     }
@@ -44,8 +49,10 @@ public sealed class TriggerDeploymentHandler : IRequestHandler<TriggerDeployment
 public static class TriggerDeploymentHandlerExtensions
 {
     public static async Task<DeploymentResponse> TriggerDeployment(
-        this ISender sender, string name, string? tag, string actor, CancellationToken cancellationToken = default)
+        this ISender sender, string name, string? tag, string? title, string? description, string actor,
+        CancellationToken cancellationToken = default)
     {
-        return await sender.Send(new TriggerDeploymentHandler.Request(name, tag, actor), cancellationToken);
+        return await sender.Send(
+            new TriggerDeploymentHandler.Request(name, tag, title, description, actor), cancellationToken);
     }
 }

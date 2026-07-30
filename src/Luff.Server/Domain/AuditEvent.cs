@@ -1,8 +1,5 @@
 namespace Luff.Server.Features;
 
-// The system-of-record for anything worth remembering: raised centrally, persisted as the audit log the
-// Activity view reads, and fanned out to notification channels. App and Agent are plain labels, not foreign
-// keys, so an event outlives the app or agent it describes.
 public sealed class AuditEvent : Entity
 {
     public Guid Id { get; set; }
@@ -12,9 +9,11 @@ public sealed class AuditEvent : Entity
     public required string Message { get; init; }
     public string? App { get; init; }
     public string? Agent { get; init; }
+    public string? Subject { get; init; }
+    public string? Detail { get; init; }
 
     public AuditEventResponse ToResponse()
     {
-        return new AuditEventResponse(Id, Kind, Actor, Title, Message, App, Agent, CreatedAt);
+        return new AuditEventResponse(Id, Kind, Actor, Title, Message, App, Agent, Subject, Detail, CreatedAt);
     }
 }

@@ -17,7 +17,8 @@ public static class WebhookEndpoints
         string token, TriggerWebhookRequest? request,
         ISender sender, CancellationToken cancellationToken)
     {
-        var deployment = await sender.TriggerWebhook(token, request?.Tag, cancellationToken);
+        var deployment = await sender.TriggerWebhook(
+            token, request?.Tag, request?.Title, request?.Description, cancellationToken);
         return TypedResults.Accepted($"/api/v1/apps/{deployment.App}/deployments", deployment);
     }
 }

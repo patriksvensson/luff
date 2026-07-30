@@ -2657,6 +2657,8 @@
           "message",
           "app",
           "agent",
+          "subject",
+          "detail",
           "createdAt"
         ],
         "type": "object",
@@ -2682,6 +2684,14 @@
             "nullable": true
           },
           "agent": {
+            "type": "string",
+            "nullable": true
+          },
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "detail": {
             "type": "string",
             "nullable": true
           },
@@ -2871,6 +2881,8 @@
           "tag",
           "status",
           "failureReason",
+          "title",
+          "description",
           "createdAt"
         ],
         "type": "object",
@@ -2889,6 +2901,14 @@
             "$ref": "#/components/schemas/DeploymentStatus"
           },
           "failureReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
             "type": "string",
             "nullable": true
           },
@@ -2911,6 +2931,14 @@
         "type": "object",
         "properties": {
           "tag": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
             "type": "string",
             "nullable": true
           }
@@ -3308,6 +3336,14 @@
         "type": "object",
         "properties": {
           "tag": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
             "type": "string",
             "nullable": true
           }

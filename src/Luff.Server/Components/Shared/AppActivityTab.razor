@@ -15,6 +15,14 @@
                         <span class="spacer"></span>
                         <span class="activity-when">@deployment.When</span>
                     </div>
+                    @if (deployment.Title is not null)
+                    {
+                        <div class="activity-title">@deployment.Title</div>
+                    }
+                    @if (deployment.Description is not null)
+                    {
+                        <div class="activity-description">@deployment.Description</div>
+                    }
                     <div class="activity-foot">
                         <span class="spacer"></span>
                         <span class="mono activity-status @StatusClass(deployment)">@StatusText(deployment)</span>

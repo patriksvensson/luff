@@ -28,16 +28,21 @@ public sealed class AppDeploymentLine
     public bool Succeeded { get; }
     public bool Failed { get; }
     public string? FailureReason { get; }
+    public string? Title { get; }
+    public string? Description { get; }
     public string When { get; }
 
     public AppDeploymentLine(
-        string tag, string status, bool succeeded, bool failed, string? failureReason, string when)
+        string tag, string status, bool succeeded, bool failed, string? failureReason,
+        string? title, string? description, string when)
     {
         Tag = tag;
         Status = status;
         Succeeded = succeeded;
         Failed = failed;
         FailureReason = failureReason;
+        Title = title;
+        Description = description;
         When = when;
     }
 }
@@ -171,6 +176,8 @@ public sealed class AppDetailHandler : IRequestHandler<AppDetailHandler.Request,
                 deployment.Status == DeploymentStatus.Succeeded,
                 deployment.Status == DeploymentStatus.Failed,
                 deployment.FailureReason,
+                deployment.Title,
+                deployment.Description,
                 AppHealth.Relative(now - deployment.CreatedAt)))
             .ToList();
 

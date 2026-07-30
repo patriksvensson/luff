@@ -132,7 +132,82 @@ public sealed class NotificationListenerTests
               "title": "App unhealthy: web",
               "message": "reported unhealthy.",
               "app": "web",
-              "agent": "agent-1"
+              "agent": "agent-1",
+              "subject": null,
+              "detail": null
+            }
+            """);
+    }
+
+    [Fact]
+    public void Should_Follow_The_Discord_Message_With_The_Release_Notes()
+    {
+        // Given
+        var auditEvent = new AuditEvent
+        {
+            Kind = AuditEventKind.DeploySucceeded,
+            Actor = Actors.Ci,
+            Title = "Deploy succeeded: web",
+            Message = "web @ v1.4.4 is live across 1 machine.",
+            App = "web",
+            Subject = "Fix checkout race condition",
+            Detail = "Bumps stripe sdk, adds retry on 429.",
+        };
+
+        // When
+        var body = NotificationFormat.Build(NotificationChannelType.Discord, auditEvent);
+
+        // Then
+        body.ShouldBe(
+            """
+            {
+              "embeds": [
+                {
+                  "title": "\u2705 Deploy succeeded: web",
+                  "description": "web @ v1.4.4 is live across 1 machine.\n\n**Fix checkout race condition**\nBumps stripe sdk, adds retry on 429.",
+                  "color": 3066993,
+                  "fields": [
+                    {
+                      "name": "App",
+                      "value": "web",
+                      "inline": true
+                    }
+                  ]
+                }
+              ]
+            }
+            """);
+    }
+
+    [Fact]
+    public void Should_Carry_The_Release_Notes_On_The_Generic_Payload()
+    {
+        // Given
+        var auditEvent = new AuditEvent
+        {
+            Kind = AuditEventKind.DeploySucceeded,
+            Actor = Actors.Ci,
+            Title = "Deploy succeeded: web",
+            Message = "web @ v1.4.4 is live across 1 machine.",
+            App = "web",
+            Subject = "Fix checkout race condition",
+            Detail = "Bumps stripe sdk, adds retry on 429.",
+        };
+
+        // When
+        var body = NotificationFormat.Build(NotificationChannelType.Generic, auditEvent);
+
+        // Then
+        body.ShouldBe(
+            """
+            {
+              "kind": "DeploySucceeded",
+              "title": "Deploy succeeded: web",
+              "message": "web @ v1.4.4 is live across 1 machine.",
+              "app": "web",
+              "agent": null,
+              "subject": "Fix checkout race condition",
+              "detail": "Bumps stripe sdk, adds retry on 429."
             }
             """);
     }

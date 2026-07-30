@@ -18,8 +18,7 @@ public sealed class TriggerWebhookHandlerTests
         await fixture.HasToken("web", token);
 
         // When
-        var result = await fixture.TriggerWebhook(
-            new TriggerWebhookHandler.Request(token, "v1"));
+        var result = await fixture.TriggerWebhook(token, "v1");
 
         // Then
         result.ShouldSatisfyAllConditions(
@@ -40,7 +39,7 @@ public sealed class TriggerWebhookHandlerTests
 
         // When
         var exception = await Record.ExceptionAsync(() =>
-            fixture.TriggerWebhook(new TriggerWebhookHandler.Request(token, "v1")));
+            fixture.TriggerWebhook(token, "v1"));
 
         // Then
         exception.ShouldBeOfType<AppStoppedException>();
@@ -56,7 +55,7 @@ public sealed class TriggerWebhookHandlerTests
         await fixture.HasToken("web", token);
 
         // When
-        await fixture.TriggerWebhook(new TriggerWebhookHandler.Request(token, "v1"));
+        await fixture.TriggerWebhook(token, "v1");
 
         // Then
         var stored = await fixture.GetTokens("web");
@@ -73,7 +72,7 @@ public sealed class TriggerWebhookHandlerTests
 
         // When
         var exception = await Record.ExceptionAsync(() =>
-            fixture.TriggerWebhook(new TriggerWebhookHandler.Request("luff_unknown", "v1")));
+            fixture.TriggerWebhook("luff_unknown", "v1"));
 
         // Then
         exception.ShouldBeOfType<InvalidWebhookTokenException>();
@@ -90,9 +89,91 @@ public sealed class TriggerWebhookHandlerTests
 
         // When
         var exception = await Record.ExceptionAsync(() =>
-            fixture.TriggerWebhook(new TriggerWebhookHandler.Request(token, tag: null)));
+            fixture.TriggerWebhook(token, tag: null));
 
         // Then
         exception.ShouldBeOfType<WebhookTagRequiredException>();
+    }
+
+    [Fact]
+    public async Task Should_Record_The_Release_Notes_From_The_Payload()
+    {
+        // Given
+        using var fixture = new WebhooksFixture();
+        await fixture.HasApp("web");
+        await fixture.HasAttachment("web", "agent-1");
+        var token = WebhookToken.Generate();
+        await fixture.HasToken("web", token);
+
+        // When
+        var result = await fixture.TriggerWebhook(
+            token, "v1", "Fix checkout race condition", "Bumps stripe sdk, adds retry on 429.");
+
+        // Then
+        result.ShouldSatisfyAllConditions(
+            deployment => deployment.Title.ShouldBe("Fix checkout race condition"),
+            deployment => deployment.Description.ShouldBe("Bumps stripe sdk, adds retry on 429."));
+    }
+
+    [Fact]
+    public async Task Should_Trim_The_Release_Notes()
+    {
+        // Given
+        using var fixture = new WebhooksFixture();
+        await fixture.HasApp("web");
+        await fixture.HasAttachment("web", "agent-1");
+        var token = WebhookToken.Generate();
+        await fixture.HasToken("web", token);
+
+        // When
+        var result = await fixture.TriggerWebhook(token, "v1", "  Ship it  ", "  Notes  ");
+
+        // Then
+        result.ShouldSatisfyAllConditions(
+            deployment => deployment.Title.ShouldBe("Ship it"),
+            deployment => deployment.Description.ShouldBe("Notes"));
+    }
+
+    [Fact]
+    public async Task Should_Store_Blank_Release_Notes_As_Nothing_At_All()
+    {
+        // Given
+        using var fixture = new WebhooksFixture();
+        await fixture.HasApp("web");
+        await fixture.HasAttachment("web", "agent-1");
+        var token = WebhookToken.Generate();
+        await fixture.HasToken("web", token);
+
+        // When
+        var result = await fixture.TriggerWebhook(token, "v1", string.Empty, "   ");
+
+        // Then
+        result.ShouldSatisfyAllConditions(
+            deployment => deployment.Title.ShouldBeNull(),
+            deployment => deployment.Description.ShouldBeNull());
+    }
+
+    [Fact]
+    public async Task Should_Truncate_Release_Notes_That_Run_Past_The_Limit()
+    {
+        // Given
+        using var fixture = new WebhooksFixture();
+        await fixture.HasApp("web");
+        await fixture.HasAttachment("web", "agent-1");
+        var token = WebhookToken.Generate();
+        await fixture.HasToken("web", token);
+
+        // When
+        var result = await fixture.TriggerWebhook(
+            token, "v1",
+            new string('t', DeploymentNotes.TitleLimit + 40),
+            new string('d', DeploymentNotes.DescriptionLimit + 40));
+
+        // Then
+        result.ShouldSatisfyAllConditions(
+            deployment => deployment.Title!.Length.ShouldBe(DeploymentNotes.TitleLimit),
+            deployment => deployment.Title!.ShouldEndWith("..."),
+            deployment => deployment.Description!.Length.ShouldBe(DeploymentNotes.DescriptionLimit),
+            deployment => deployment.Description!.ShouldEndWith("..."));
     }
 }

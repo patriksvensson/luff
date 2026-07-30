@@ -30,7 +30,8 @@ public static class DeploymentEndpoints
         CancellationToken cancellationToken)
     {
         var actor = principal.Identity?.Name ?? Actors.System;
-        var deployment = await sender.TriggerDeployment(name, request?.Tag, actor, cancellationToken);
+        var deployment = await sender.TriggerDeployment(
+            name, request?.Tag, request?.Title, request?.Description, actor, cancellationToken);
         return TypedResults.Accepted($"/api/v1/apps/{name}/deployments", deployment);
     }
 

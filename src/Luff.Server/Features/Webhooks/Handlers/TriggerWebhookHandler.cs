@@ -10,11 +10,15 @@ public sealed class TriggerWebhookHandler : IRequestHandler<TriggerWebhookHandle
     {
         public string Token { get; }
         public string? Tag { get; }
+        public string? Title { get; }
+        public string? Description { get; }
 
-        public Request(string token, string? tag)
+        public Request(string token, string? tag, string? title, string? description)
         {
             Token = token ?? throw new ArgumentNullException(nameof(token));
             Tag = tag;
+            Title = title;
+            Description = description;
         }
     }
 
@@ -46,7 +50,8 @@ public sealed class TriggerWebhookHandler : IRequestHandler<TriggerWebhookHandle
         var app = await _database.Apps.FindAsync([token.AppName], cancellationToken)
             ?? throw new AppNotFoundException(token.AppName);
 
-        var queued = await _engine.QueueDeploymentAsync(app, request.Tag, Actors.Ci, cancellationToken);
+        var queued = await _engine.QueueDeploymentAsync(
+            app, request.Tag, request.Title, request.Description, Actors.Ci, cancellationToken);
 
         return queued.ToResponse();
     }
@@ -55,8 +60,10 @@ public sealed class TriggerWebhookHandler : IRequestHandler<TriggerWebhookHandle
 public static class TriggerWebhookHandlerExtensions
 {
     public static async Task<DeploymentResponse> TriggerWebhook(
-        this ISender sender, string token, string? tag, CancellationToken cancellationToken = default)
+        this ISender sender, string token, string? tag, string? title, string? description,
+        CancellationToken cancellationToken = default)
     {
-        return await sender.Send(new TriggerWebhookHandler.Request(token, tag), cancellationToken);
+        return await sender.Send(
+            new TriggerWebhookHandler.Request(token, tag, title, description), cancellationToken);
     }
 }

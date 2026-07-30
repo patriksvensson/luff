@@ -39,8 +39,16 @@ else
                     <span class="spacer"></span>
                     <span class="act-when">@When(row)</span>
                 </div>
+                @if (row.Subject is not null)
+                {
+                    <div class="act-subject">@row.Subject</div>
+                }
+                @if (row.Detail is not null)
+                {
+                    <div class="act-detail">@row.Detail</div>
+                }
                 <div class="act-foot">
-                    <span class="act-detail">@row.Message</span>
+                    <span class="act-message">@row.Message</span>
                     <span class="spacer"></span>
                     <span class="act-actor mono">@row.Actor</span>
                 </div>

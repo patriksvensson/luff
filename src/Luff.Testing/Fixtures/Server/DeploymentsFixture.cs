@@ -45,11 +45,14 @@ public sealed class DeploymentsFixture : IDisposable
             Events);
     }
 
-    public async Task<DeploymentResponse> TriggerDeployment(string name, string? tag, string actor = "operator@example.com")
+    public async Task<DeploymentResponse> TriggerDeployment(
+        string name, string? tag, string? title = null, string? description = null,
+        string actor = "operator@example.com")
     {
         await using var context = CreateContext();
         var handler = new TriggerDeploymentHandler(context, CreateEngine(context));
-        return await handler.Handle(new TriggerDeploymentHandler.Request(name, tag, actor), CancellationToken.None);
+        return await handler.Handle(
+            new TriggerDeploymentHandler.Request(name, tag, title, description, actor), CancellationToken.None);
     }
 
     public async Task<DeploymentResponse> Rollback(string name, string actor = "operator@example.com")
@@ -93,7 +96,8 @@ public sealed class DeploymentsFixture : IDisposable
         await context.SaveChangesAsync();
     }
 
-    public async Task HasPendingDeployment(string appName, string tag)
+    public async Task HasPendingDeployment(
+        string appName, string tag, string? title = null, string? description = null)
     {
         await using var context = CreateContext();
 
@@ -104,6 +108,27 @@ public sealed class DeploymentsFixture : IDisposable
             Tag = tag,
             Status = DeploymentStatus.Pending,
             CreatedAt = DateTimeOffset.UtcNow,
+            Title = title,
+            Description = description,
+        });
+
+        await context.SaveChangesAsync();
+    }
+
+    public async Task HasSucceededDeployment(
+        string appName, string tag, string? title = null, string? description = null, int minutesAgo = 60)
+    {
+        await using var context = CreateContext();
+
+        context.Deployments.Add(new Deployment
+        {
+            Id = Guid.NewGuid(),
+            AppName = appName,
+            Tag = tag,
+            Status = DeploymentStatus.Succeeded,
+            CreatedAt = new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero).AddMinutes(-minutesAgo),
+            Title = title,
+            Description = description,
         });
 
         await context.SaveChangesAsync();

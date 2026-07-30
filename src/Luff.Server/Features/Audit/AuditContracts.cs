@@ -9,11 +9,13 @@ public sealed class AuditEventResponse
     public string Message { get; }
     public string? App { get; }
     public string? Agent { get; }
+    public string? Subject { get; }
+    public string? Detail { get; }
     public DateTimeOffset CreatedAt { get; }
 
     public AuditEventResponse(
         Guid id, AuditEventKind kind, string actor, string title, string message,
-        string? app, string? agent, DateTimeOffset createdAt)
+        string? app, string? agent, string? subject, string? detail, DateTimeOffset createdAt)
     {
         Id = id;
         Kind = kind;
@@ -22,6 +24,8 @@ public sealed class AuditEventResponse
         Message = message ?? throw new ArgumentNullException(nameof(message));
         App = app;
         Agent = agent;
+        Subject = subject;
+        Detail = detail;
         CreatedAt = createdAt;
     }
 }

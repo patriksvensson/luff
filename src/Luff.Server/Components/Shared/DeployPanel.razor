@@ -175,7 +175,8 @@
         {
             var deployment = Kind == DeployKind.Rollback
                 ? await Sender.Send(new RollbackHandler.Request(App, Actor))
-                : await Sender.Send(new TriggerDeploymentHandler.Request(App, tag, Actor));
+                : await Sender.Send(
+                    new TriggerDeploymentHandler.Request(App, tag, title: null, description: null, Actor));
 
             _toTag = deployment.Tag;
 

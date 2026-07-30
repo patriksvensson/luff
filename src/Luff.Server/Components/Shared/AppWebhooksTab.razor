@@ -69,10 +69,11 @@
 
     <div class="wh-snippet">
         <div class="eyebrow">CI snippet</div>
-        <pre class="mono card wh-code"><span class="wh-comment"># After your build pushes the image</span>
+        <pre class="mono card wh-code"><span class="wh-comment"># After your build pushes the image. Title and description are optional,</span>
+<span class="wh-comment"># and show up in the dashboard, the activity log and your alerts.</span>
 curl -X POST "$LUFF_WEBHOOK" \
   -H "Content-Type: application/json" \
-  -d '@("{" + "\"tag\":\"v1.4.4\"" + "}")'</pre>
+  -d '@Payload'</pre>
     </div>
 
     @if (_revoking is { } revoke)
@@ -85,6 +86,9 @@ curl -X POST "$LUFF_WEBHOOK" \
 </div>
 
 @code {
+    private const string Payload =
+        """{"tag":"v1.4.4","title":"Fix checkout race","description":"Bumps stripe sdk"}""";
+
     [Parameter, EditorRequired]
     public string App { get; set; } = string.Empty;
 
@@ -163,9 +167,19 @@ curl -X POST "$LUFF_WEBHOOK" \
         }
     }
 
-    private string WebhookUrl(string token) => $"{Navigation.BaseUri}webhook/{token}";
+    private string WebhookUrl(string token)
+    {
+        return $"{Navigation.BaseUri}webhook/{token}";
+    }
 
-    private async Task Copy(string text) => await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+    private async Task Copy(string text)
+    {
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+    }
 
-    private string Rel(DateTimeOffset at) => AppHealth.Relative(Time.GetUtcNow() - at);
+    private string Rel(DateTimeOffset at)
+    {
+        return AppHealth.Relative(Time.GetUtcNow() - at);
+    }
+
 }

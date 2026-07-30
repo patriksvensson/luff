@@ -53,13 +53,15 @@ public sealed class WebhooksFixture : IDisposable
         return await handler.Handle(request, CancellationToken.None);
     }
 
-    public async Task<DeploymentResponse> TriggerWebhook(TriggerWebhookHandler.Request request)
+    public async Task<DeploymentResponse> TriggerWebhook(
+        string token, string? tag, string? title = null, string? description = null)
     {
         await using var context = CreateContext();
         var engine = new DeployEngine(
             context, Agents, new FakeSecretProtector(), new FakeBasicAuthHasher(), new FakeEventPublisher());
         var handler = new TriggerWebhookHandler(context, _time, engine);
-        return await handler.Handle(request, CancellationToken.None);
+        return await handler.Handle(
+            new TriggerWebhookHandler.Request(token, tag, title, description), CancellationToken.None);
     }
 
     public async Task HasAttachment(string appName, string agentName)

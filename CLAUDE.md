@@ -58,9 +58,10 @@ architecture changes between those cases.
 
 ## Deploy pipeline
 
-Triggered by a webhook (CI: app + image tag) or `luff deploy`. Image tag is grammar-validated. Fans out
-across every attached agent, **rolling oldest-first, fail-fast** (first failing agent stops the roll; already
--updated agents keep the new tag, causing tag drift). Per agent, blue/green:
+Triggered by a webhook (CI: app + image tag, plus an optional **release title + description**) or
+`luff deploy`. Image tag is grammar-validated. Fans out across every attached agent, **rolling oldest-first,
+fail-fast** (first failing agent stops the roll; already-updated agents keep the new tag, causing tag drift).
+Per agent, blue/green:
 
 1. Pull the new image (with the matching registry's stored creds, if any).
 2. Start a new "green" container, injecting resolved env vars + volume mounts.
@@ -79,14 +80,26 @@ pushes `StopApp`/`StartApp` down the link (the agent does `docker stop`/`start`,
 a stopped app refuses **automatic** deploys (CI webhook) and is not restarted on reconnect, but a **manual**
 deploy or rollback clears the stopped state and rolls out, bringing it back up on the chosen version.
 
-Concurrent deploys **queue per app and coalesce to the latest tag**. Rollback redeploys the previous tag
-through this exact pipeline. Blue/green renders each release as its own compose project
-(`luff-<app>-<deployment>`); the control plane renders the compose, the agent executes it. Every **frontless**
-kind (internal, direct, daemon) skips steps 3-5's route swap: it deploys to a **stable** project (`luff-<app>`)
-so `docker compose up` recreates in place, and carries **no domain**, which is exactly how the agent knows to
-skip the Caddy route. Sibling apps reach an internal service over the shared network by its **bare name**
-(`postgres:5432`); reachability is same-host only (no overlay network), so an app and its datastore must attach
-to the same agent.
+Concurrent deploys **queue per app and coalesce to the latest tag** (the latest trigger owns the resulting
+rollout: its tag, actor and notes replace the pending one's, notes included when it brings none). Rollback
+redeploys the previous tag through this exact pipeline.
+
+**Release notes ride along.** The webhook and `POST /apps/{name}/deploy` both accept an optional `title` and
+`description`. They are normalized once at the boundary (trimmed, LF-normalized, blank becomes null) and
+**truncated, never rejected** at 200 / 2000 chars on a rune boundary, because losing the tail of a commit body
+beats failing the deploy it describes. A trigger that supplies neither **inherits whatever notes were last
+recorded for that exact tag**, since notes describe the release rather than the rollout: that is what gives a
+rollback, a UI redeploy of the current tag, and a re-pushed webhook their notes for free. Supplied notes win
+outright and never merge with inherited ones. The notes are copied onto the deploy-succeeded/failed audit
+events, so they surface in the Activity feed, the app's deployment history, and every notification channel.
+A catch-up rollout after a reconnect carries none: nobody wrote notes for it.
+
+Blue/green renders each release as its own compose project (`luff-<app>-<deployment>`); the control plane
+renders the compose, the agent executes it. Every **frontless** kind (internal, direct, daemon) skips steps
+3-5's route swap: it deploys to a **stable** project (`luff-<app>`) so `docker compose up` recreates in place,
+and carries **no domain**, which is exactly how the agent knows to skip the Caddy route. Sibling apps reach an
+internal service over the shared network by its **bare name** (`postgres:5432`); reachability is same-host only
+(no overlay network), so an app and its datastore must attach to the same agent.
 
 ## Domain model
 
@@ -118,34 +131,39 @@ hermetic tests, through the shared `TestOptions.For` helper. Not every audit fie
 - **AppAgent** - the app-agent attachment; carries the per-agent running tag (may lag, causing tag drift) plus
   the last agent-reported runtime health (healthy | unhealthy | starting | stopped | unknown). No per-agent
   config overrides.
-- **Deployment** — one rollout of a tag; ordered state pipeline; records failing agent on failure, and
-  `TriggeredBy` (operator email / `ci` / `system`) so its deploy events can name who shipped.
+- **Deployment** — one rollout of a tag; ordered state pipeline; records failing agent on failure,
+  `TriggeredBy` (operator email / `ci` / `system`) so its deploy events can name who shipped, and an optional
+  release `title` + `description` (see the deploy pipeline for how they are normalized and inherited).
 - **WebhookToken / Registry / User (`email` PK — usernames removed; login, the JWT `sub`, and the cookie
   identity are all the email, normalized lowercase and immutable in place; Admin | Operator; optional
   `firstName`/`lastName`; optional TOTP 2FA — `twoFactorEnabled` + encrypted `twoFactorSecret`) / RecoveryCode
   (hashed, single-use 2FA backup codes) / ServerSettings** (front-door domain singleton).
 - **AuditEvent** — the system-of-record for a notable event (`kind`, `actor`, `title`, `message`, optional
-  `app`/`agent`, timestamp). Everything worth remembering is raised once through the central `IEventPublisher`,
-  which stamps an id and fans it out best-effort to every registered `IEventListener` (one failing never breaks
-  the operation nor the other listeners): the `AuditLogListener` persists it — via its own scope, an isolated
-  unit of work — as the audit log the **Activity** view reads newest-first (`GET /api/v1/audit`, open to any
-  authenticated user), and the `NotificationListener` forwards it to channels. `actor` is a user email for a
-  user action, `ci` for a webhook deploy, `agent:<name>` for a link event, or `system`. The `kind` catalog:
-  deploy succeeded/failed, app created/updated/deleted/started/stopped/unhealthy, agent
-  connected/disconnected/enrolled/removed, registry added/removed, volume added/removed, user
-  created/deleted, 2FA enabled/disabled, server started.
+  `app`/`agent`, optional trigger-supplied `subject`/`detail`, timestamp). `title`/`message` stay
+  system-authored; `subject`/`detail` carry context the trigger provided (a deploy copies the release title and
+  description there) rather than replacing them, which keeps the row scannable by kind. Everything worth
+  remembering is raised once through the central `IEventPublisher`, which stamps an id and fans it out
+  best-effort to every registered `IEventListener` (one failing never breaks the operation nor the other
+  listeners): the `AuditLogListener` persists it — via its own scope, an isolated unit of work — as the audit
+  log the **Activity** view reads newest-first (`GET /api/v1/audit`, open to any authenticated user), and the
+  `NotificationListener` forwards it to channels. `actor` is a user email for a user action, `ci` for a webhook
+  deploy, `agent:<name>` for a link event, or `system`. The `kind` catalog: deploy succeeded/failed, app
+  created/updated/deleted/started/stopped/unhealthy, agent connected/disconnected/enrolled/removed, registry
+  added/removed, volume added/removed, user created/deleted, 2FA enabled/disabled, server started.
   `ServerStarted` fires once at boot (skipped while the OpenAPI document is generated, since that host applies
   no migrations). A new listener (email, Slack, ...) is one class.
 - **NotificationChannel** — an Admin-managed alert target (`Discord` | `Generic`; webhook URL stored encrypted,
   returned decrypted to Admins), fed by the `NotificationListener` — it forwards every `AuditEvent` kind above,
   each formatted per type (Discord colour-coded embeds with a per-event icon / Generic structured JSON) and
   POSTed **fire-and-forget** through a singleton background `NotificationDispatcher`, so a slow/down endpoint
-  never blocks or fails the triggering operation. App-unhealthy fires only on the transition into unhealthy;
-  agent connect/disconnect fire on every link transition (no debounce), except a graceful control-plane
-  shutdown suppresses its disconnect alerts (the agent-link handler observes `ApplicationStopping` and tears
-  down quietly, so the control plane exits promptly instead of waiting out Kestrel's shutdown timeout) — a
-  restart therefore alerts on reconnect, not on the way down. Per-channel event subscription (choosing which
-  kinds a channel forwards) is not built yet.
+  never blocks or fails the triggering operation. An event's `subject`/`detail` follow the message inside the
+  Discord embed description (mentions are never resolved inside an embed, so CI-supplied text cannot ping a
+  channel) and are two more keys on the Generic payload. App-unhealthy fires only on the transition into
+  unhealthy; agent connect/disconnect fire on every link transition (no debounce), except a graceful
+  control-plane shutdown suppresses its disconnect alerts (the agent-link handler observes
+  `ApplicationStopping` and tears down quietly, so the control plane exits promptly instead of waiting out
+  Kestrel's shutdown timeout) — a restart therefore alerts on reconnect, not on the way down. Per-channel event
+  subscription (choosing which kinds a channel forwards) is not built yet.
 
 ## Security posture
 

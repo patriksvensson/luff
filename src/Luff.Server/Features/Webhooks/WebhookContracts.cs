@@ -3,6 +3,8 @@ namespace Luff.Server.Features;
 public sealed class TriggerWebhookRequest
 {
     public string? Tag { get; init; }
+    public string? Title { get; init; }
+    public string? Description { get; init; }
 }
 
 public sealed class CreateTokenRequest

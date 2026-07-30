@@ -21,34 +21,55 @@ public static class NotificationFormat
         };
     }
 
-    // Discord renders an embed with a coloured left bar, so each kind carries a colour and a leading icon:
-    // green for good news, red for failures, amber for a warning, grey for a neutral state change. App and
-    // machine ride along as inline fields, the Coolify-style structured look.
     private static string BuildDiscord(AuditEvent auditEvent)
     {
         var (icon, color) = Style(auditEvent.Kind);
 
+        var description = new StringBuilder(auditEvent.Message);
+        if (auditEvent.Subject is not null)
+        {
+            description.Append("\n\n**").Append(auditEvent.Subject).Append("**");
+        }
+
+        if (auditEvent.Detail is not null)
+        {
+            description.Append(auditEvent.Subject is null ? "\n\n" : "\n").Append(auditEvent.Detail);
+        }
+
         var fields = new List<object>();
         if (!string.IsNullOrEmpty(auditEvent.App))
         {
-            fields.Add(new { name = "App", value = auditEvent.App, inline = true });
+            fields.Add(new
+            {
+                name = "App",
+                value = auditEvent.App,
+                inline = true
+            });
         }
 
         if (!string.IsNullOrEmpty(auditEvent.Agent))
         {
-            fields.Add(new { name = "Machine", value = auditEvent.Agent, inline = true });
+            fields.Add(new
+            {
+                name = "Machine",
+                value = auditEvent.Agent,
+                inline = true
+            });
         }
 
         var embed = new
         {
             title = $"{icon} {auditEvent.Title}",
-            description = auditEvent.Message,
+            description = description.ToString(),
             color,
             fields,
         };
 
         return JsonSerializer.Serialize(
-            new { embeds = new[] { embed } },
+            new
+            {
+                embeds = new[] { embed }
+            },
             _options);
     }
 
@@ -61,6 +82,8 @@ public static class NotificationFormat
             message = auditEvent.Message,
             app = auditEvent.App,
             agent = auditEvent.Agent,
+            subject = auditEvent.Subject,
+            detail = auditEvent.Detail,
         }, _options);
     }
 
