@@ -46,6 +46,12 @@
     color: var(--text);
 }
 
+.port-sibling {
+    flex: none;
+    font-size: 13px;
+    color: var(--text-dim);
+}
+
 .port-remove {
     flex: none;
     font-size: 13px;

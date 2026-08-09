@@ -12,6 +12,11 @@
             over your tailnet or LAN by fronting that port yourself (e.g. <span class="mono">tailscale serve</span>).
             Takes effect on the next deploy.
         </p>
+        <p class="cfg-lede">
+            Other apps on this machine do not use this mapping. Inside a container
+            <span class="mono">127.0.0.1</span> is that container itself, so a sibling app connects to
+            <span class="mono">@App</span> on the <b>container</b> port instead.
+        </p>
 
         <div class="port-add">
             <input class="input mono port-host" type="number" min="1024" max="65535"
@@ -46,6 +51,10 @@
                         <span class="port-arrow mono">→</span>
                         <span class="mono port-tgt">@port.ContainerPort</span>
                         <span class="spacer"></span>
+                        <span class="port-sibling">
+                            from other apps
+                            <span class="mono">@DeploymentNaming.SiblingAddress(App, port.ContainerPort)</span>
+                        </span>
                         <button class="port-remove" @onclick="() => StartRemove(port.HostPort)" disabled="@_busy">Remove</button>
                     </div>
                 }

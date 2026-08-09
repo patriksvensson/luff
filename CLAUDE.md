@@ -98,8 +98,13 @@ Blue/green renders each release as its own compose project (`luff-<app>-<deploym
 renders the compose, the agent executes it. Every **frontless** kind (internal, direct, daemon) skips steps
 3-5's route swap: it deploys to a **stable** project (`luff-<app>`) so `docker compose up` recreates in place,
 and carries **no domain**, which is exactly how the agent knows to skip the Caddy route. Sibling apps reach an
-internal service over the shared network by its **bare name** (`postgres:5432`); reachability is same-host only
-(no overlay network), so an app and its datastore must attach to the same agent.
+**internal service or a direct app** over the shared network by its **bare name** and the **container** port
+(`postgres:5432`, `seq:5341`) — never the published host port, since `127.0.0.1` inside a container is that
+container itself and a loopback publish only exists in the host's own network namespace. A **web** app is not
+addressable this way: its alias is deployment-scoped so blue and green stay distinct through a swap.
+Reachability is same-host only (no overlay network), so an app and its datastore must attach to the same agent.
+The dashboard derives these addresses (`App.HasSiblingAddress` + `DeploymentNaming.SiblingAddress`) and shows
+them on the app list, the Overview tab, and beside each published port.
 
 ## Domain model
 
@@ -119,8 +124,9 @@ hermetic tests, through the shared `TestOptions.For` helper. Not every audit fie
   defaults to the agent-side `Tcp` readiness probe. A **direct** app also has **no domain** and is not fronted
   by Caddy; it publishes one or more loopback-bound host ports (`127.0.0.1:host:container`, Admin-managed on a
   dedicated `/apps/{name}/ports` endpoint) so it is reached directly on `host:port` (front with `tailscale
-  serve` or a LAN bind for real exposure). Like an internal service it deploys in place, and its health is
-  limited to `Docker`/`Tcp`/`None`. A **daemon** is a background process nothing connects to (a metrics agent,
+  serve` or a LAN bind for real exposure). That publish is for the **host**; like an internal service it is also
+  reachable by sibling apps under its bare name, on the container port. Like an internal service it deploys in
+  place, and its health is limited to `Docker`/`Tcp`/`None`. A **daemon** is a background process nothing connects to (a metrics agent,
   a log shipper, a queue worker): no domain, no published port, and **no `internalPort` at all** — the field is
   rejected on create/update and comes back `null`, because `internalPort` only ever answers "where do I aim at
   this", and nothing aims at a daemon. Health is limited to `Docker`/`None` (no port to probe) and defaults to

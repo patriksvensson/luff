@@ -78,6 +78,10 @@
     color: var(--text);
 }
 
+.ov-address + .ov-address {
+    margin-top: 4px;
+}
+
 .ov-domain,
 .ov-tls-ok {
     color: var(--green);

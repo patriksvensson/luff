@@ -57,7 +57,7 @@ public sealed class AppDetail
     public bool Stopped { get; }
     public string Image { get; }
     public string? Domain { get; }
-    public string? InternalHost { get; }
+    public IReadOnlyList<string> SiblingAddresses { get; }
     public bool AutoDomain { get; }
     public int? InternalPort { get; }
     public string? CurrentTag { get; }
@@ -74,7 +74,7 @@ public sealed class AppDetail
 
     public AppDetail(
         string name, AppKind kind, bool @internal, bool direct, bool daemon, bool stopped, string image,
-        string? domain, string? internalHost, bool autoDomain, int? internalPort, string? currentTag,
+        string? domain, IReadOnlyList<string> siblingAddresses, bool autoDomain, int? internalPort, string? currentTag,
         string? previousTag, string tlsLabel, bool tlsTrusted, string tlsMode, bool https, AppHealthState state,
         string? stateDetail, int behindCount, IReadOnlyList<AppMachineLine> machines,
         IReadOnlyList<AppDeploymentLine> deployments)
@@ -87,7 +87,7 @@ public sealed class AppDetail
         Stopped = stopped;
         Image = image;
         Domain = domain;
-        InternalHost = internalHost;
+        SiblingAddresses = siblingAddresses;
         AutoDomain = autoDomain;
         InternalPort = internalPort;
         CurrentTag = currentTag;
@@ -145,6 +145,10 @@ public sealed class AppDetailHandler : IRequestHandler<AppDetailHandler.Request,
             .Where(deployment => deployment.AppName == request.Name)
             .ToListAsync(cancellationToken);
 
+        var ports = await _database.PortMappings
+            .Where(mapping => mapping.AppName == request.Name)
+            .ToListAsync(cancellationToken);
+
         var ordered = attachments.OrderBy(attachment => attachment.AttachedAt).ToList();
         var history = deployments.OrderByDescending(deployment => deployment.CreatedAt).ToList();
 
@@ -199,13 +203,31 @@ public sealed class AppDetailHandler : IRequestHandler<AppDetailHandler.Request,
             _ => ("Publicly trusted", true),
         };
 
-        var internalHost = isInternal ? $"{app.Name}:{app.InternalPort}" : null;
+        var siblingAddresses = BuildSiblingAddresses(app, ports);
 
         return new AppDetail(
-            app.Name, app.Kind, isInternal, isDirect, isDaemon, app.Stopped, app.Image, app.Domain, internalHost,
+            app.Name, app.Kind, isInternal, isDirect, isDaemon, app.Stopped, app.Image, app.Domain, siblingAddresses,
             autoDomain, app.IsReachable ? app.InternalPort : null, app.CurrentImageTag, app.PreviousImageTag,
             tlsLabel, tlsTrusted, app.TlsMode.ToString(), https,
             state, detail, machines.Count(machine => machine.Behind), machines, lines);
+    }
+
+    private static List<string> BuildSiblingAddresses(App app, IReadOnlyList<PortMapping> ports)
+    {
+        if (!app.HasSiblingAddress)
+        {
+            return [];
+        }
+
+        var published = ports
+            .Select(mapping => mapping.ContainerPort)
+            .Where(port => port != app.InternalPort)
+            .Distinct()
+            .OrderBy(port => port);
+
+        return [.. published
+            .Prepend(app.InternalPort)
+            .Select(port => DeploymentNaming.SiblingAddress(app.Name, port))];
     }
 
     private static string StatusLabel(DeploymentStatus status) => status switch

@@ -8,7 +8,7 @@ public sealed class AppOverviewRow
     public bool Daemon { get; }
     public string Image { get; }
     public string? Domain { get; }
-    public string? InternalHost { get; }
+    public string? SiblingAddress { get; }
     public bool AutoDomain { get; }
     public bool Https { get; }
     public string? CurrentTag { get; }
@@ -18,7 +18,7 @@ public sealed class AppOverviewRow
     public string LastDeploy { get; }
 
     public AppOverviewRow(
-        string name, bool @internal, bool direct, bool daemon, string image, string? domain, string? internalHost,
+        string name, bool @internal, bool direct, bool daemon, string image, string? domain, string? siblingAddress,
         bool autoDomain, bool https, string? currentTag, int machineCount, AppHealthState state,
         string? stateDetail, string lastDeploy)
     {
@@ -28,7 +28,7 @@ public sealed class AppOverviewRow
         Daemon = daemon;
         Image = image;
         Domain = domain;
-        InternalHost = internalHost;
+        SiblingAddress = siblingAddress;
         AutoDomain = autoDomain;
         Https = https;
         CurrentTag = currentTag;
@@ -113,9 +113,12 @@ public sealed class AppsOverviewHandler : IRequestHandler<AppsOverviewHandler.Re
         var isDirect = app.Kind == AppKind.Direct;
         var isDaemon = app.Kind == AppKind.Daemon;
         var autoDomain = AppHealth.IsAutoDomain(app.Domain);
-        var internalHost = isInternal ? $"{app.Name}:{app.InternalPort}" : null;
+        var siblingAddress = app.HasSiblingAddress
+            ? DeploymentNaming.SiblingAddress(app.Name, app.InternalPort)
+            : null;
+
         return new AppOverviewRow(
-            app.Name, isInternal, isDirect, isDaemon, app.Image, app.Domain, internalHost, autoDomain,
+            app.Name, isInternal, isDirect, isDaemon, app.Image, app.Domain, siblingAddress, autoDomain,
             https: app.IsCaddyFronted && !autoDomain,
             app.CurrentImageTag, attachments.Count, state, detail, AppHealth.LastDeployText(latest, now));
     }

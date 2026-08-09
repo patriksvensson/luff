@@ -33,13 +33,21 @@ else
             <h1 class="detail-title">@_detail.Name</h1>
             @if (_detail.Internal)
             {
-                <span class="detail-domain mono">@_detail.InternalHost</span>
+                <span class="chip">internal</span>
             }
             else if (_detail.Direct)
             {
-                <span class="detail-domain mono">direct</span>
+                <span class="chip">direct</span>
             }
-            else
+            else if (_detail.Daemon)
+            {
+                <span class="chip">daemon</span>
+            }
+            @if (_detail.SiblingAddresses.Count > 0)
+            {
+                <span class="detail-domain mono">@_detail.SiblingAddresses[0]</span>
+            }
+            else if (!_detail.Daemon)
             {
                 <a class="link detail-domain" href="@DomainUrl(_detail)" target="_blank" rel="noopener">@_detail.Domain ↗</a>
             }

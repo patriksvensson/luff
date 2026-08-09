@@ -174,9 +174,40 @@ public sealed class AppsFixture : IDisposable
         await HasApp(name, image, domain: null, internalPort, kind: AppKind.Internal);
     }
 
+    public async Task HasDirectApp(string name = "seq", string image = "datalust/seq", int internalPort = 80)
+    {
+        await HasApp(name, image, domain: null, internalPort, kind: AppKind.Direct);
+    }
+
     public async Task HasDaemonApp(string name = "datadog", string image = "datadog/agent")
     {
         await HasApp(name, image, domain: null, internalPort: 0, kind: AppKind.Daemon);
+    }
+
+    public async Task HasPort(string appName, int hostPort, int containerPort)
+    {
+        await using var context = CreateContext();
+
+        context.PortMappings.Add(new PortMapping
+        {
+            AppName = appName,
+            HostPort = hostPort,
+            ContainerPort = containerPort,
+        });
+
+        await context.SaveChangesAsync();
+    }
+
+    public async Task<AppDetail> AppDetail(string name)
+    {
+        var handler = new AppDetailHandler(CreateContext(), Agents, new AgentRegistry(), TimeProvider.System);
+        return await handler.Handle(new AppDetailHandler.Request(name), CancellationToken.None);
+    }
+
+    public async Task<AppsOverview> AppsOverview()
+    {
+        var handler = new AppsOverviewHandler(CreateContext(), Agents, new AgentRegistry(), TimeProvider.System);
+        return await handler.Handle(new AppsOverviewHandler.Request(), CancellationToken.None);
     }
 
     public async Task HasAttachment(string appName, string agentName)

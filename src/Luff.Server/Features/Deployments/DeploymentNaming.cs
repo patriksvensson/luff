@@ -25,4 +25,9 @@ public static class DeploymentNaming
     {
         return app;
     }
+
+    public static string SiblingAddress(string app, int port)
+    {
+        return $"{InternalAlias(app)}:{port}";
+    }
 }

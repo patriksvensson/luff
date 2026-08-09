@@ -82,11 +82,11 @@ else
                             }
                         </div>
                         <div class="app-sub mono">
-                            @if (app.Internal)
+                            @if (app.SiblingAddress is not null)
                             {
-                                @app.InternalHost
+                                @app.SiblingAddress
                             }
-                            else if (app.Direct || app.Daemon)
+                            else if (app.Daemon)
                             {
                                 @app.Image
                             }

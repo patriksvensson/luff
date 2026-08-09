@@ -37,21 +37,19 @@
                 <div class="ov-label">Image</div>
                 <div class="mono ov-value">@Detail.Image</div>
             </div>
-            @if (Detail.Internal)
+            @if (Detail.SiblingAddresses.Count > 0)
             {
                 <div class="ov-field">
-                    <div class="ov-label">Address</div>
-                    <div class="mono ov-value ov-domain">@Detail.InternalHost</div>
+                    <div class="ov-label">@(Detail.SiblingAddresses.Count > 1 ? "Addresses" : "Address")</div>
+                    <div class="mono ov-value ov-domain">
+                        @foreach (var address in Detail.SiblingAddresses)
+                        {
+                            <div class="ov-address">@address</div>
+                        }
+                    </div>
                 </div>
                 <div class="ov-field">
-                    <div class="ov-label">Service port</div>
-                    <div class="mono ov-value">@Detail.InternalPort</div>
-                </div>
-            }
-            else if (Detail.Direct)
-            {
-                <div class="ov-field">
-                    <div class="ov-label">Container port</div>
+                    <div class="ov-label">@(Detail.Internal ? "Service port" : "Container port")</div>
                     <div class="mono ov-value">@Detail.InternalPort</div>
                 </div>
             }

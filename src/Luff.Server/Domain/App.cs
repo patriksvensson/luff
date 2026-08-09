@@ -19,6 +19,7 @@ public sealed class App : Entity
 
     public bool IsCaddyFronted => Kind == AppKind.Web;
     public bool IsReachable => Kind != AppKind.Daemon;
+    public bool HasSiblingAddress => !IsCaddyFronted && IsReachable;
 }
 
 public static class AppExtensions
